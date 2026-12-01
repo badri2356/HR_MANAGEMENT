@@ -5,28 +5,36 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/hr_management?currentSchema=employee}
     username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD}                               # CHANGED: no real password in the file; set DB_PASSWORD instead
+    password: ${DB_PASSWORD}                               # from the environment only
 
   ai:
     model:
       chat: ollama                                         # use Ollama for chat
     ollama:
-      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}  # CHANGED: can be overridden on a server
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       chat:
-        model: ${OLLAMA_MODEL:llama3.2}                    # CHANGED: can be overridden on a server
+        model: ${OLLAMA_MODEL:llama3.2}
         temperature: 0.2                                   # low = consistent, factual answers
       init:
         pull-model-strategy: never                         # don't download models at startup
 
+  mail:                                                    # NEW: sending emails
+    host: ${MAIL_HOST:}                                    # empty = no emails, only logged
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
 
   jpa:
     hibernate:
       ddl-auto: validate                                   # Flyway creates tables; Hibernate only checks them
     open-in-view: false
-    show-sql: ${SHOW_SQL:true}                             # CHANGED: on locally, can be switched off when deployed
+    show-sql: ${SHOW_SQL:true}
     properties:
       hibernate:
-        default_schema: employee                           # CHANGED: underscore, not a dash (see below)
+        default_schema: employee
         format_sql: true
         jdbc:
           time_zone: UTC
@@ -45,10 +53,10 @@ spring:
 server:
   port: 8082
   error:
-    include-message: ${ERROR_INCLUDE_MESSAGE:always}       # CHANGED: set to "never" when deployed
+    include-message: ${ERROR_INCLUDE_MESSAGE:always}       # set to "never" when deployed
 
 jwt:
-  secret: ${JWT_SECRET}                                    # must be the same value as in auth-service
+  secret: ${JWT_SECRET}                                    # same value as in auth-service
 
 management:
   endpoints:
@@ -60,4 +68,7 @@ management:
       show-details: never
 
 app:
-  upload-dir: ${UPLOAD_DIR:uploads}                        # CHANGED: can point to another folder on a server
+  upload-dir: ${UPLOAD_DIR:uploads}
+  mail:                                                    # NEW
+    from: ${MAIL_USERNAME:no-reply@nexushr.com}            # the sender address
+    redirect-to: ${MAIL_REDIRECT_TO:}                      # testing only: send every email here

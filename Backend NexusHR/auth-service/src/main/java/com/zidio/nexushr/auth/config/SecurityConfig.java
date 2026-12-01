@@ -41,6 +41,7 @@ public class SecurityConfig {
                         request.requestMatchers("/api/auth/login",
                                         "/api/auth/register",
                                         "/api/auth/refresh-token",
+                                        "/api/auth/logout",
                                         "/api/auth/forgot-password",
                                         "/api/auth/reset-password"
                                 ).permitAll()
