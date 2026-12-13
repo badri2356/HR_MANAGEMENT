@@ -2,6 +2,7 @@ package com.employee.dtos.response;
 
 import com.employee.domain.enums.RiskLevel;
 
+import java.io.Serializable;
 import java.util.List;
 
 public record AttritionInsightDto(
@@ -16,5 +17,5 @@ public record AttritionInsightDto(
         int unplannedLeaveDays,       // sick + casual leave days in the last 90 days
         long tenureMonths,            // months since joining
         List<String> reasons          // why points were added, in plain words for HR
-) {
+)implements Serializable {
 }

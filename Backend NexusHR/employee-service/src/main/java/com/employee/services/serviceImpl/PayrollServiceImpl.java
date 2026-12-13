@@ -17,6 +17,7 @@ import com.employee.exceptions.ResourceNotFoundException;
 import com.employee.repositories.*;
 import com.employee.services.service.AttendanceService;
 import com.employee.services.service.PayrollService;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -292,6 +293,7 @@ public class PayrollServiceImpl implements PayrollService {
     }
 
     @Override
+    @CacheEvict(value = "dashboard", allEntries = true)
     @Transactional
     public PayrollRunResponseDto payRun(Long runId, String adminEmail) {
         PayrollRun run = payrollRunRepository.findById(runId)

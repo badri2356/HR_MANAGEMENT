@@ -1,5 +1,6 @@
 package com.employee.dtos.response;
 
+import java.io.Serializable;
 import java.time.LocalDate;
 
 public record AttendanceSummaryDto(LocalDate date,
@@ -7,5 +8,5 @@ public record AttendanceSummaryDto(LocalDate date,
                                    long present,
                                    long late,
                                    long halfDay,
-                                   long notCheckedIn) {
+                                   long notCheckedIn)implements Serializable {
 }

@@ -12,6 +12,7 @@ import com.employee.services.service.AdminDashboardService;
 import com.employee.services.service.AttendanceService;
 import com.employee.services.service.EngagementService;
 import com.employee.services.service.InsightService;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,6 +49,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
 
 
     @Override
+    @Cacheable(value = "dashboard", key = "'admin'")
     @Transactional(readOnly = true)
     public AdminDashboardDto getDashboard(Authentication authentication) {
 
@@ -83,6 +85,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
                 attrition.stream().filter(a -> a.riskLevel() == RiskLevel.LOW).count(),
                 attrition.stream().limit(3).toList()
         );
+
 
         List<SkillGapDto> gaps = insightService.getSkillGaps().stream()
                 .filter(e -> !e.getMissingSkills().isEmpty())

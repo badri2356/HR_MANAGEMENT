@@ -9,6 +9,7 @@ import com.employee.insights.RequiredSkills;
 import com.employee.repositories.*;
 import com.employee.services.service.AttendanceService;
 import com.employee.services.service.InsightService;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -46,6 +47,7 @@ public class InsightServiceImpl implements InsightService {
 
 
     @Override
+    @Cacheable(value = "skillGaps")
     @Transactional
     public List<SkillGapDto> getSkillGaps() {
 
@@ -66,6 +68,7 @@ public class InsightServiceImpl implements InsightService {
     }
 
     @Override
+    @Cacheable(value = "attrition", key = "#authentication.name")
     @Transactional(readOnly = true)
     public List<AttritionInsightDto> getAttritionRisk(Authentication authentication) {
         List<Employee> employees = List.of();

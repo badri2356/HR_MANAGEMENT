@@ -16,6 +16,7 @@ import com.employee.repositories.EmployeeRepository;
 import com.employee.repositories.LeaveRequestRepository;
 import com.employee.services.service.LeaveService;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -172,6 +173,7 @@ public class LeaveRequestServiceImpl implements LeaveService {
     }
 
     @Override
+    @CacheEvict(value = {"dashboard", "attrition"}, allEntries = true)
     @Transactional
     public LeaveResponseDto approved(Long leaveId, Authentication authentication) {
         return decide(leaveId, authentication, LeaveStatus.APPROVED);

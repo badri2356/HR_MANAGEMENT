@@ -72,3 +72,13 @@ app:
   mail:                                                    # NEW
     from: ${MAIL_USERNAME:no-reply@nexushr.com}            # the sender address
     redirect-to: ${MAIL_REDIRECT_TO:}                      # testing only: send every email here
+
+    data:
+      redis:
+        host: ${REDIS_HOST:localhost}          # where Redis runs
+        port: ${REDIS_PORT:6379}
+
+    cache:
+      type: ${CACHE_TYPE:redis}                # "redis"; or "simple" (in memory) if a server has no Redis
+      redis:
+        time-to-live: 5m                       # every saved answer expires after 5 minutes

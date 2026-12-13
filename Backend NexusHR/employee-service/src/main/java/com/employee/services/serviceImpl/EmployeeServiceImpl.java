@@ -14,6 +14,7 @@ import com.employee.exceptions.ResourceNotFoundException;
 import com.employee.repositories.DepartmentRepository;
 import com.employee.repositories.EmployeeRepository;
 import com.employee.services.service.EmployeeService;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -226,6 +227,7 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     @Override
+    @CacheEvict(value = {"skillGaps", "dashboard"}, allEntries = true)
     @Transactional
     public EmployeeResponseDto updateSkills(Long id, SkillsRequestDto request) {
         Employee employee = employeeRepository.findById(id)
