@@ -1,0 +1,16 @@
+warning: in the working copy of 'Backend NexusHR/employee-service/pom.xml', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Backend NexusHR/employee-service/src/main/java/com/employee/EmployeeServiceApplication.java', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'Backend NexusHR/employee-service/src/main/resources/application.yml', LF will be replaced by CRLF the next time Git touches it
+ Backend NexusHR/employee-service/pom.xml               | 18 [32m+++++++++++++++++[m[31m-[m
+ .../java/com/employee/EmployeeServiceApplication.java  |  2 [32m++[m
+ .../com/employee/dtos/response/AdminDashboardDto.java  |  9 [32m+++++[m[31m----[m
+ .../employee/dtos/response/AttendanceSummaryDto.java   |  3 [32m++[m[31m-[m
+ .../employee/dtos/response/AttritionInsightDto.java    |  3 [32m++[m[31m-[m
+ .../java/com/employee/dtos/response/SkillGapDto.java   |  3 [32m++[m[31m-[m
+ .../serviceImpl/AdminDashboardServiceImpl.java         |  3 [32m+++[m
+ .../services/serviceImpl/EmployeeServiceImpl.java      |  2 [32m++[m
+ .../services/serviceImpl/InsightServiceImpl.java       |  3 [32m+++[m
+ .../services/serviceImpl/LeaveRequestServiceImpl.java  |  2 [32m++[m
+ .../services/serviceImpl/PayrollServiceImpl.java       |  2 [32m++[m
+ .../src/main/resources/application.yml                 | 12 [32m+++++++++++[m[31m-[m
+ 12 files changed, 53 insertions(+), 9 deletions(-)

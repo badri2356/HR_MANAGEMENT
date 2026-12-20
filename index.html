@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<body>
+  <h3>NexusHR WebSocket test</h3>
+  <textarea id="token" rows="4" cols="80" placeholder="Paste an access token here"></textarea><br>
+  <button onclick="connect()">Connect</button>
+  <pre id="log"></pre>
+
+  <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7/bundles/stomp.umd.min.js"></script>
+  <script>
+    function log(text) {
+      document.getElementById('log').textContent += new Date().toLocaleTimeString() + '  ' + text + '\n';
+    }
+
+    function connect() {
+      const token = document.getElementById('token').value.trim();
+      const client = new StompJs.Client({
+        brokerURL: 'ws://localhost:8082/ws',                          // the door
+        connectHeaders: { Authorization: 'Bearer ' + token },         // shown to the security guard
+        onConnect: () => {
+          log('Connected');
+          client.subscribe('/user/queue/notifications',              // "send me MY notifications"
+                           message => log('NEW: ' + message.body));
+        },
+        onStompError: frame => log('Error: ' + frame.headers['message'])
+      });
+      client.activate();
+    }
+  </script>
+</body>
+</html>

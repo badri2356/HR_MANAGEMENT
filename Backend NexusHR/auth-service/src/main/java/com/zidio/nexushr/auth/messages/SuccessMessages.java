@@ -12,4 +12,6 @@ public interface SuccessMessages {
     String USERS_FETCHED_SUCCESSFULLY = "Users fetched successfully";
     String ROLES_ASSIGNED_SUCCESSFULLY = "Roles assigned successfully";
     String STATUS_UPDATED_SUCCESSFULLY = "User status updated successfully";
+    String USER_PROVISIONED = "User provisioned successfully";
+    String INVITATION_RESENT = "Invitation resent successfully";
 }

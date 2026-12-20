@@ -3032,7 +3032,7 @@ function App() {
   ) : page === "performance" ? (
 
     <Performance {...common} />
-
+ 
   )  : page === "ai" ? (
   <AIInsights {...common} />
 ) : page === "reports" ? (

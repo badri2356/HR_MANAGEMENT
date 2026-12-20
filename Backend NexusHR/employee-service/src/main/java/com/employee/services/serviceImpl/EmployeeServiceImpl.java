@@ -1,11 +1,14 @@
 package com.employee.services.serviceImpl;
 
+import com.employee.client.AuthClient;
 import com.employee.domain.entity.Department;
 import com.employee.domain.entity.Employee;
 import com.employee.domain.enums.EmployeeStatus;
 import com.employee.domain.enums.NotificationType;
 import com.employee.dtos.request.EmployeeRequestDto;
+import com.employee.dtos.request.ProvisionRequest;
 import com.employee.dtos.request.SkillsRequestDto;
+import com.employee.dtos.response.ApiResponse;
 import com.employee.dtos.response.EmployeeResponseDto;
 import com.employee.dtos.response.PageResponse;
 import com.employee.events.NotificationEvent;
@@ -24,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -34,11 +38,13 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final EmployeeRepository employeeRepository;
     private final DepartmentRepository departmentRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final AuthClient authClient;
 
-    public EmployeeServiceImpl(EmployeeRepository employeeRepository, DepartmentRepository departmentRepository, ApplicationEventPublisher eventPublisher) {
+    public EmployeeServiceImpl(EmployeeRepository employeeRepository, DepartmentRepository departmentRepository, ApplicationEventPublisher eventPublisher, AuthClient authClient) {
         this.employeeRepository = employeeRepository;
         this.departmentRepository = departmentRepository;
         this.eventPublisher = eventPublisher;
+        this.authClient = authClient;
     }
 
 
@@ -49,7 +55,8 @@ public class EmployeeServiceImpl implements EmployeeService {
         String email = requestDto.getEmail().trim().toLowerCase();
 
         if (employeeRepository.existsByEmail(email)) {
-            throw new DuplicateResourceException("Employee with email " + email + " already exists");
+            throw new DuplicateResourceException(
+                    "Employee with email " + email + " already exists");
         }
 
         Department department = departmentRepository.findById(requestDto.getDepartmentId())
@@ -64,7 +71,22 @@ public class EmployeeServiceImpl implements EmployeeService {
         }
 
         Employee employee = buildEmployee(requestDto, email, department, manager);
-        Employee saved = employeeRepository.save(employee);
+        // saveAndFlush: get the id now, and fail on DB constraints BEFORE calling auth-service
+        Employee saved = employeeRepository.saveAndFlush(employee);
+
+        // Create/link the login account. If this throws, the employee insert rolls back.
+        // provision() is idempotent on auth-service, so a retry after a failure is safe.
+        ApiResponse<Map<String, Long>> response =
+                authClient.provision(new ProvisionRequest(email, saved.getId()));
+
+        Long userId = (response == null || response.getData() == null)
+                ? null : response.getData().get("userId");
+        if (userId == null) {
+            throw new IllegalStateException("Auth service did not return a user id for " + email);
+        }
+
+        // Managed entity: the change is written on commit, no second save() needed
+        saved.setUserId(userId);
 
         return toResponse(saved);
     }

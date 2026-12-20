@@ -20,6 +20,7 @@ import com.zidio.nexushr.auth.security.CustomUserDetails;
 import com.zidio.nexushr.auth.security.TokenUtil;
 import com.zidio.nexushr.auth.services.service.AuthService;
 import com.zidio.nexushr.auth.services.service.JwtService;
+import com.zidio.nexushr.auth.services.service.PasswordLinkService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -27,8 +28,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -37,7 +38,7 @@ import java.util.stream.Collectors;
 @Service
 public class AuthServiceImpl implements AuthService {
 
-    private static final long RESET_TOKEN_MINUTES = 15;
+    private static final Duration RESET_LINK_VALIDITY = Duration.ofMinutes(15);
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -45,6 +46,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final PasswordLinkService passwordLinkService;
     private final EmailService emailService;
 
     @Value("${jwt.access-token-expiration}")
@@ -53,16 +55,13 @@ public class AuthServiceImpl implements AuthService {
     @Value("${jwt.refresh-token-expiration}")
     private long refreshTokenExpiration;
 
-    // Where the reset link points (the frontend's reset page)
-    @Value("${app.frontend-url:http://localhost:5173}")
-    private String frontendUrl;
-
     public AuthServiceImpl(UserRepository userRepository,
                            RoleRepository roleRepository,
                            JwtService jwtService,
                            PasswordEncoder passwordEncoder,
                            RefreshTokenRepository refreshTokenRepository,
                            PasswordResetTokenRepository passwordResetTokenRepository,
+                           PasswordLinkService passwordLinkService,
                            EmailService emailService) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -70,6 +69,7 @@ public class AuthServiceImpl implements AuthService {
         this.passwordEncoder = passwordEncoder;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
+        this.passwordLinkService = passwordLinkService;
         this.emailService = emailService;
     }
 
@@ -154,27 +154,14 @@ public class AuthServiceImpl implements AuthService {
     }
 
 
+    // Not transactional on purpose: the token must be committed before the email is sent
     @Override
-    @Transactional
     public void forgotPassword(ForgotPasswordRequest request) {
 
         String email = request.getEmail().trim().toLowerCase();
 
         userRepository.findByEmail(email).ifPresent(user -> {
-
-            // Only the newest link should work
-            passwordResetTokenRepository.deleteByUser(user);
-
-            // The raw token goes in the link. only its hash is stored
-            String rawToken = TokenUtil.newToken();
-
-            PasswordResetToken resetToken = new PasswordResetToken();
-            resetToken.setUser(user);
-            resetToken.setToken(TokenUtil.sha256Hex(rawToken));
-            resetToken.setExpiresAt(Instant.now().plus(RESET_TOKEN_MINUTES, ChronoUnit.MINUTES));
-            passwordResetTokenRepository.save(resetToken);
-
-            String link = frontendUrl + " /reset-password?token=" + rawToken;
+            String link = passwordLinkService.createPasswordLink(user.getId(), RESET_LINK_VALIDITY);
             emailService.sendPasswordReset(user.getEmail(), link);
         });
     }
@@ -197,6 +184,7 @@ public class AuthServiceImpl implements AuthService {
         // Save the new password, hashed with Argon2
         User user = resetToken.getUser();
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        user.setInvitationPending(false);   // they now have their own password
         userRepository.save(user);
 
         // The link works only once

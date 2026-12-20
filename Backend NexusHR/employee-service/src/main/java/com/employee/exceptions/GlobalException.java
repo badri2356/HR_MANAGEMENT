@@ -2,6 +2,7 @@ package com.employee.exceptions;
 
 
 import com.employee.dtos.response.ErrorResponse;
+import feign.FeignException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -84,5 +85,25 @@ public class GlobalException {
         return ResponseEntity
                 .status(status)
                 .body(new ErrorResponse(status, ex.getMessage(), Instant.now()));
+    }
+
+    // Errors from other services (e.g. auth-service during employee create)
+    @ExceptionHandler(FeignException.class)
+    public ResponseEntity<?> handleFeign(FeignException ex) {
+        int status;
+        String message;
+        if (ex.status() >= 400 && ex.status() < 500) {
+            status = ex.status();                       // e.g. 400/409 from auth-service: pass through
+            message = "Auth service rejected the request: " + ex.contentUTF8();
+        } else if (ex.status() < 0) {
+            status = HttpStatus.SERVICE_UNAVAILABLE.value(); // auth-service unreachable
+            message = "Auth service is unavailable, please try again";
+        } else {
+            status = HttpStatus.BAD_GATEWAY.value();
+            message = "Auth service failed, please try again";
+        }
+        return ResponseEntity
+                .status(status)
+                .body(new ErrorResponse(status, message, Instant.now()));
     }
 }

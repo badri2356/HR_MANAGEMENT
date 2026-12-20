@@ -46,5 +46,9 @@ public class User extends BaseEntity {
 
     private Instant lastLoginAt;
 
+    // true = created by provisioning, the employee has not set a password yet
+    @Column(nullable = false)
+    private boolean invitationPending = false;
+
 
 }

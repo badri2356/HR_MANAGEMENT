@@ -2,6 +2,7 @@ package com.zidio.nexushr.auth.exceptions;
 
 import com.zidio.nexushr.auth.dto.response.ApiResponse;
 import com.zidio.nexushr.auth.dto.response.ErrorResponse;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -33,6 +34,23 @@ public class GlobalException {
         return ResponseEntity
                 .status(HttpStatus.NOT_FOUND)
                 .body(new ErrorResponse(404, exception.getMessage(), java.time.Instant.now()));
+    }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<?> exceptionHandler(IllegalStateException exception) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(new ErrorResponse(409, exception.getMessage(), java.time.Instant.now()));
+    }
+
+    // DB constraint (e.g. unique email or employee id). The raw SQL error is not exposed to the client.
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<?> exceptionHandler(DataIntegrityViolationException exception) {
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(new ErrorResponse(409,
+                        "The request conflicts with existing data (for example, the email or employee is already in use)",
+                        java.time.Instant.now()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
