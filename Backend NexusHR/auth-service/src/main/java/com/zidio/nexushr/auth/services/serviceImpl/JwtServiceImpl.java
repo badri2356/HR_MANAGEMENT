@@ -15,6 +15,7 @@ import javax.crypto.SecretKey;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class JwtServiceImpl implements JwtService {
@@ -43,6 +44,7 @@ public class JwtServiceImpl implements JwtService {
                 .toList();
 
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(userDetails.getUsername())
                 .claim("roles", roles)
                 .issuedAt(Date.from(now))
@@ -78,6 +80,14 @@ public class JwtServiceImpl implements JwtService {
             return false;
         }
 
+    }
+    @Override
+    public Claims parse(String token) {
+        return Jwts.parser()
+                .verifyWith(secretKey)        // ← use your existing key field or method here
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
     }
 
     private Claims extractAllClaims(String token) {

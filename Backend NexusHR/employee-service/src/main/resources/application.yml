@@ -82,3 +82,12 @@ app:
       type: ${CACHE_TYPE:redis}                # "redis"; or "simple" (in memory) if a server has no Redis
       redis:
         time-to-live: 5m                       # every saved answer expires after 5 minutes
+
+# Swagger / OpenAPI: set SWAGGER_ENABLED=false to turn off the UI and the JSON (e.g. in production)
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+    operations-sorter: alpha
+    tags-sorter: alpha

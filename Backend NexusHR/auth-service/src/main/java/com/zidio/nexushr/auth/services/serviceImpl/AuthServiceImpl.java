@@ -21,8 +21,11 @@ import com.zidio.nexushr.auth.security.TokenUtil;
 import com.zidio.nexushr.auth.services.service.AuthService;
 import com.zidio.nexushr.auth.services.service.JwtService;
 import com.zidio.nexushr.auth.services.service.PasswordLinkService;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -48,6 +51,7 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final PasswordLinkService passwordLinkService;
     private final EmailService emailService;
+    private final StringRedisTemplate redisTemplate;
 
     @Value("${jwt.access-token-expiration}")
     private long accessTokenExpiration;
@@ -62,7 +66,7 @@ public class AuthServiceImpl implements AuthService {
                            RefreshTokenRepository refreshTokenRepository,
                            PasswordResetTokenRepository passwordResetTokenRepository,
                            PasswordLinkService passwordLinkService,
-                           EmailService emailService) {
+                           EmailService emailService, StringRedisTemplate redisTemplate) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.jwtService = jwtService;
@@ -71,6 +75,7 @@ public class AuthServiceImpl implements AuthService {
         this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.passwordLinkService = passwordLinkService;
         this.emailService = emailService;
+        this.redisTemplate = redisTemplate;
     }
 
 
@@ -145,14 +150,31 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public void logout(RefreshTokenRequest request) {
+    public void logout(RefreshTokenRequest request, String authorization) {
+
+        // 1. Delete the refresh token: no new access tokens can be issued
         RefreshToken refreshToken = refreshTokenRepository
                 .findByToken(TokenUtil.sha256Hex(request.getRefreshToken()))
                 .orElseThrow(() -> new BadCredentialsException("Invalid refresh token"));
-
         refreshTokenRepository.delete(refreshToken);
-    }
 
+        // 2. Block the current access token in Redis until it would expire anyway
+        if (authorization != null && authorization.startsWith("Bearer ")) {
+            try {
+                Claims claims = jwtService.parse(authorization.substring(7));
+                long secondsLeft = (claims.getExpiration().getTime() - System.currentTimeMillis()) / 1000;
+                if (claims.getId() != null && secondsLeft > 0) {
+                    redisTemplate.opsForValue().set("revoked:" + claims.getId(), "1", Duration.ofSeconds(secondsLeft));
+                }
+            } catch (JwtException e) {
+                // Expired or invalid access token: it can't be used anyway, so nothing to block
+                log.debug("Logout: access token already expired or invalid");
+            } catch (Exception e) {
+                // e.g. Redis is down: the refresh token is still deleted, but the access token isn't blocked
+                log.warn("Logout: could not revoke the access token: {}", e.getMessage());
+            }
+        }
+    }
 
     // Not transactional on purpose: the token must be committed before the email is sent
     @Override

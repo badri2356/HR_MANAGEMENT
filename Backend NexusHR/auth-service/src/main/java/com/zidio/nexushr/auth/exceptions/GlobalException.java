@@ -36,6 +36,14 @@ public class GlobalException {
                 .body(new ErrorResponse(404, exception.getMessage(), java.time.Instant.now()));
     }
 
+    // Refused by a rule (e.g. HR changing an ADMIN's status, or your own), or an invalid reset link
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<?> exceptionHandler(IllegalArgumentException exception) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(new ErrorResponse(400, exception.getMessage(), java.time.Instant.now()));
+    }
+
     @ExceptionHandler(IllegalStateException.class)
     public ResponseEntity<?> exceptionHandler(IllegalStateException exception) {
         return ResponseEntity

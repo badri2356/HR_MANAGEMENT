@@ -8,6 +8,7 @@ import com.employee.domain.enums.NotificationType;
 import com.employee.dtos.request.EmployeeRequestDto;
 import com.employee.dtos.request.ProvisionRequest;
 import com.employee.dtos.request.SkillsRequestDto;
+import com.employee.dtos.request.UserStatusRequest;
 import com.employee.dtos.response.ApiResponse;
 import com.employee.dtos.response.EmployeeResponseDto;
 import com.employee.dtos.response.PageResponse;
@@ -17,6 +18,7 @@ import com.employee.exceptions.ResourceNotFoundException;
 import com.employee.repositories.DepartmentRepository;
 import com.employee.repositories.EmployeeRepository;
 import com.employee.services.service.EmployeeService;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
@@ -27,11 +29,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 public class EmployeeServiceImpl implements EmployeeService {
 
@@ -196,7 +200,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 
         eventPublisher.publishEvent(new NotificationEvent(
                 save.getEmail(),
-                NotificationType.LEAVE_APPROVED,
+                NotificationType.EMPLOYEE_APPROVED,
                 "Your onboarding is complete and your profile is now active."
         ));
 
@@ -226,8 +230,13 @@ public class EmployeeServiceImpl implements EmployeeService {
     }
 
     @Override
+    @CacheEvict(value = {"dashboard", "attrition", "skillGaps"}, allEntries = true)
     @Transactional
     public EmployeeResponseDto exitEmployee(Long id, String reason) {
+
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("Exit reason is required");
+        }
 
         Employee employee = employeeRepository.findById(id)
                 .orElseThrow(
@@ -240,10 +249,18 @@ public class EmployeeServiceImpl implements EmployeeService {
             );
         }
         employee.setStatus(EmployeeStatus.EXITED);
-        employee.setExitReason(reason);
-        employee.setExitDate(LocalDate.now());
+        employee.setExitReason(reason.trim());
+        employee.setExitDate(LocalDate.now(ZoneId.of("Asia/Kolkata")));
 
-        Employee save = employeeRepository.save(employee);
+        // saveAndFlush: fail on DB constraints BEFORE disabling the login
+        Employee save = employeeRepository.saveAndFlush(employee);
+
+        // If this throws, the exit rolls back: nobody is EXITED while still able to log in
+        if (save.getUserId() != null) {
+            authClient.updateUserStatus(save.getUserId(), new UserStatusRequest("DISABLED"));
+        } else {
+            log.warn("Employee {} exited without a linked login account, nothing to disable", save.getId());
+        }
 
         return toResponse(save);
     }
@@ -283,7 +300,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         employee.setDepartment(department);
         employee.setManager(manager);
         employee.setStatus(EmployeeStatus.ONBOARDING);
-        employee.setEmployeeCode("EMP-" + UUID.randomUUID().toString().substring(0, 3).toUpperCase());
+        employee.setEmployeeCode("EMP-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase());
         return employee;
     }
 

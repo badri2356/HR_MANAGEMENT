@@ -4,6 +4,7 @@ import com.employee.dtos.request.DepartmentRequestDto;
 import com.employee.dtos.response.ApiResponse;
 import com.employee.messages.SuccessMessages;
 import com.employee.services.service.DepartmentService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -20,6 +21,7 @@ public class DepartmentController {
         this.departmentService = departmentService;
     }
 
+    @SecurityRequirements()   // public: no JWT needed
     @GetMapping()
     public ResponseEntity<?> getAll() {
         return ResponseEntity
@@ -27,6 +29,7 @@ public class DepartmentController {
                 .body(new ApiResponse<>(Boolean.FALSE, departmentService.getAll(), SuccessMessages.DATA_FETCHED_SUCCESSFULLY));
     }
 
+    @SecurityRequirements()   // public: no JWT needed
     @GetMapping("/{id}")
     public ResponseEntity<?> getById(@PathVariable Long id) {
         return ResponseEntity

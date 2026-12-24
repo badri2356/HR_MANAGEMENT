@@ -1,6 +1,7 @@
 package com.zidio.nexushr.auth.security;
 
 import com.zidio.nexushr.auth.domain.entity.User;
+import com.zidio.nexushr.auth.domain.enums.UserStatus;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -51,6 +52,7 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        // LOCKED or DISABLED accounts are refused, also with an access token issued before
+        return user.getStatus() == UserStatus.ACTIVE;
     }
 }

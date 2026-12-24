@@ -1,0 +1,65 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: API-GATEWAY
+
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # Backend calls: fail fast if a service is down, but allow slow AI answers
+          httpclient:
+            connect-timeout: 3000                 # milliseconds
+            response-timeout: 60s
+
+          # CORS is handled here only, the services have none (no duplicate headers)
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowed-origins: ${FRONTEND_ORIGIN:http://localhost:5173}   # comma-separated list allowed
+                allowed-methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
+                allowed-headers: Authorization, Content-Type
+                exposed-headers: Content-Disposition                         # file name of document downloads
+                allow-credentials: false                                     # JWT goes in a header, no cookies
+                max-age: 3600                                                # browser caches the preflight 1 hour
+
+          # Safety net: if a service ever adds CORS headers too, keep only one copy
+          default-filters:
+            - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
+
+          # The Authorization header is passed on unchanged; each service still checks the JWT itself
+          routes:
+            # Login, register, tokens, password reset, /me
+            - id: auth-service
+              uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/auth/**
+
+            # Admin screens. /api/admin/users/provision is left out on purpose:
+            # only employee-service calls it, directly through OpenFeign
+            - id: auth-service-admin
+              uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/admin/roles, /api/admin/users, /api/admin/users/{id}/roles, /api/admin/users/{id}/status, /api/admin/users/{id}/resend-invitation
+
+            - id: employee-service
+              uri: ${EMPLOYEE_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/employees/**, /api/documents/**, /api/departments/**, /api/attendance/**, /api/leaves/**, /api/payroll/**, /api/performances/**, /api/engagement/**, /api/insights/**, /api/dashboard/**, /api/notifications/**
+
+            # Real-time notifications (STOMP over WebSocket). An http:// uri is switched to ws:// automatically
+            - id: employee-service-websocket
+              uri: ${EMPLOYEE_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/ws
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health                           # only health, not the gateway's route list
+  endpoint:
+    health:
+      show-details: never

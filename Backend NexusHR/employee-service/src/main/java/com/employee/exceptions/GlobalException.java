@@ -9,11 +9,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
 
 @RestControllerAdvice
 public class GlobalException {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @ExceptionHandler(UserAlreadyExistsException.class)
     public ResponseEntity<?> exceptionHandler(UserAlreadyExistsException exception) {
@@ -94,7 +98,7 @@ public class GlobalException {
         String message;
         if (ex.status() >= 400 && ex.status() < 500) {
             status = ex.status();                       // e.g. 400/409 from auth-service: pass through
-            message = "Auth service rejected the request: " + ex.contentUTF8();
+            message = "Auth service rejected the request" + authMessage(ex);
         } else if (ex.status() < 0) {
             status = HttpStatus.SERVICE_UNAVAILABLE.value(); // auth-service unreachable
             message = "Auth service is unavailable, please try again";
@@ -105,5 +109,15 @@ public class GlobalException {
         return ResponseEntity
                 .status(status)
                 .body(new ErrorResponse(status, message, Instant.now()));
+    }
+
+    // Only the "message" of auth-service's JSON error, or nothing if there isn't one
+    private String authMessage(FeignException ex) {
+        try {
+            String message = JSON.readTree(ex.contentUTF8()).path("message").asString("");
+            return message.isBlank() ? "" : ": " + message;
+        } catch (JacksonException e) {
+            return "";
+        }
     }
 }

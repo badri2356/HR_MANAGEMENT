@@ -13,7 +13,7 @@ public interface AuthService {
 
     public AuthResponse refreshToken(RefreshTokenRequest request);
 
-    public void logout(RefreshTokenRequest request);
+    void logout(RefreshTokenRequest request, String authorization);
 
     void forgotPassword(ForgotPasswordRequest request);
 

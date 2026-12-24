@@ -5,6 +5,7 @@ import com.zidio.nexushr.auth.security.JwtAuthenticationFilter;
 import com.zidio.nexushr.auth.services.service.JwtService;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
@@ -23,13 +24,10 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     @Bean
-    public JwtAuthenticationFilter jwtAuthenticationFilter(
-            JwtService jwtService,
-            CustomUserDetailsService customUserDetailsService) {
-        return new JwtAuthenticationFilter(
-                jwtService,
-                customUserDetailsService
-        );
+    public JwtAuthenticationFilter jwtAuthenticationFilter(JwtService jwtService,
+                                                           CustomUserDetailsService customUserDetailsService,
+                                                           StringRedisTemplate redisTemplate) {
+        return new JwtAuthenticationFilter(jwtService, customUserDetailsService, redisTemplate);
     }
 
 
@@ -48,6 +46,12 @@ public class SecurityConfig {
                                         "/api/auth/reset-password"
                                 ).permitAll()
                                 .requestMatchers("/error").permitAll()
+                                // Swagger UI and the OpenAPI JSON it reads (turned off with SWAGGER_ENABLED=false)
+                                .requestMatchers(
+                                        "/swagger-ui.html",
+                                        "/swagger-ui/**",
+                                        "/v3/api-docs/**"
+                                ).permitAll()
                                 .anyRequest().authenticated()
                 ).addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 

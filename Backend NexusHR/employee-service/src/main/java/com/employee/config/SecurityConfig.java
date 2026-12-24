@@ -32,6 +32,13 @@ public class SecurityConfig {
                                 "/ws/**"
                         ).permitAll()
 
+                        // Swagger UI and the OpenAPI JSON it reads (turned off with SWAGGER_ENABLED=false)
+                        .requestMatchers(
+                                "/swagger-ui.html",
+                                "/swagger-ui/**",
+                                "/v3/api-docs/**"
+                        ).permitAll()
+
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .anyRequest().authenticated()
 
