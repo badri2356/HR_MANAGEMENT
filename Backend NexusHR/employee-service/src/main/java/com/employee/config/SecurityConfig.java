@@ -5,6 +5,7 @@ import com.employee.services.serviceImpl.JwtService;
 import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -17,7 +18,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @EnableMethodSecurity
 public class SecurityConfig {
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity request, JwtService jwtService) {
+    public SecurityFilterChain securityFilterChain(HttpSecurity request, JwtService jwtService,
+                                                   StringRedisTemplate redisTemplate) {
 
         request
                 .csrf(AbstractHttpConfigurer::disable)
@@ -48,7 +50,7 @@ public class SecurityConfig {
                                 res.sendError(401, "Unauthorized"))
                 )
                 .addFilterBefore(
-                        new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class
+                        new JwtAuthenticationFilter(jwtService, redisTemplate), UsernamePasswordAuthenticationFilter.class
                 );
         return request.build();
 

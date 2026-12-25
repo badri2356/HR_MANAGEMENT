@@ -2,7 +2,9 @@ package com.employee.config;
 
 import com.employee.services.serviceImpl.JwtService;
 import io.jsonwebtoken.Claims;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.MessageChannel;
 import org.springframework.messaging.simp.config.ChannelRegistration;
@@ -18,14 +20,17 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 
 import java.util.List;
 
+@Slf4j
 @Configuration
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final JwtService jwtService;
+    private final StringRedisTemplate redisTemplate;   // the list of logged-out tokens, written by auth-service
 
-    public WebSocketConfig(JwtService jwtService) {
+    public WebSocketConfig(JwtService jwtService, StringRedisTemplate redisTemplate) {
         this.jwtService = jwtService;
+        this.redisTemplate = redisTemplate;
     }
 
     @Override
@@ -57,6 +62,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
                     // JWT verification
                     Claims claims = jwtService.parse(header.substring(7));
+                    if (isRevoked(claims)) {
+                        throw new IllegalArgumentException("Token was logged out");   // connection refused
+                    }
                     String email = claims.getSubject().toLowerCase();
 
                     accessor.setUser(new UsernamePasswordAuthenticationToken(email, null, List.of()));
@@ -64,5 +72,18 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 return message;
             }
         });
+    }
+
+    // Same rule as JwtAuthenticationFilter: if Redis is down, skip the check so the app keeps working
+    private boolean isRevoked(Claims claims) {
+        if (claims.getId() == null) {
+            return false;
+        }
+        try {
+            return Boolean.TRUE.equals(redisTemplate.hasKey("revoked:" + claims.getId()));
+        } catch (Exception e) {
+            log.warn("Redis unavailable, revocation check skipped: {}", e.getMessage());
+            return false;
+        }
     }
 }
