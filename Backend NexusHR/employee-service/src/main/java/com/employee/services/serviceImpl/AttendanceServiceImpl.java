@@ -13,6 +13,7 @@ import com.employee.repositories.AttendanceRepository;
 import com.employee.repositories.EmployeeRepository;
 import com.employee.repositories.LeaveRequestRepository;
 import com.employee.services.service.AttendanceService;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -67,8 +68,8 @@ public class AttendanceServiceImpl implements AttendanceService {
     @Transactional
     public AttendanceResponseDto checkOut(String email) {
         Employee activeEmployee = findActiveEmployee(email);
-        LocalDate today = LocalDate.now();
-        LocalTime now = LocalTime.now();
+        LocalDate today = LocalDate.now(OFFICE_ZONE);
+        LocalTime now = LocalTime.now(OFFICE_ZONE).withNano(0);
 
         Attendance attendance = attendanceRepository.findByEmployeeIdAndWorkDate(activeEmployee.getId(), today)
                 .orElseThrow(
@@ -91,8 +92,13 @@ public class AttendanceServiceImpl implements AttendanceService {
 
     @Override
     @Transactional(readOnly = true)
-    public AttendanceSummaryDto attendanceSummary() {
+    public AttendanceSummaryDto attendanceSummary(Authentication authentication) {
         LocalDate today = LocalDate.now(OFFICE_ZONE);
+        // A manager gets the numbers of their own team only
+        if (!isHrOrAdmin(authentication)) {
+            return teamSummary(today, authentication.getName().toLowerCase());
+        }
+
         long active = employeeRepository.countByStatus(EmployeeStatus.ACTIVE);
         long present = attendanceRepository.countByWorkDateAndAttendanceStatus(today, AttendanceStatus.PRESENT);
         long late = attendanceRepository.countByWorkDateAndAttendanceStatus(today, AttendanceStatus.LATE);
@@ -128,11 +134,14 @@ public class AttendanceServiceImpl implements AttendanceService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<AttendanceResponseDto> getAttendanceByDate(LocalDate date) {
+    public List<AttendanceResponseDto> getAttendanceByDate(LocalDate date, Authentication authentication) {
 
-        return attendanceRepository
-                .findByWorkDateOrderByCheckInTimeAsc(date)
-                .stream()
+        List<Attendance> records = isHrOrAdmin(authentication)
+                ? attendanceRepository.findByWorkDateOrderByCheckInTimeAsc(date)
+                : attendanceRepository.findByWorkDateAndEmployeeManagerEmailOrderByCheckInTimeAsc(
+                        date, authentication.getName().toLowerCase());
+
+        return records.stream()
                 .map(this::toResponse)
                 .toList();
     }
@@ -203,6 +212,31 @@ public class AttendanceServiceImpl implements AttendanceService {
                 .distinct()
                 .sorted()
                 .toList();
+    }
+
+    private boolean isHrOrAdmin(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_HR") || a.getAuthority().equals("ROLE_ADMIN"));
+    }
+
+    // Same numbers as attendanceSummary(), but only for the people who report to this manager
+    private AttendanceSummaryDto teamSummary(LocalDate today, String managerEmail) {
+        List<Attendance> records = attendanceRepository
+                .findByWorkDateAndEmployeeManagerEmailOrderByCheckInTimeAsc(today, managerEmail);
+
+        long active = employeeRepository.countByManagerEmailAndStatus(managerEmail, EmployeeStatus.ACTIVE);
+        long present = countStatus(records, AttendanceStatus.PRESENT);
+        long late = countStatus(records, AttendanceStatus.LATE);
+        long halfDay = countStatus(records, AttendanceStatus.HALF_DAY);
+        long notCheckedIn = Math.max(0, active - present - late - halfDay);
+
+        return new AttendanceSummaryDto(today, active, present, late, halfDay, notCheckedIn);
+    }
+
+    private static long countStatus(List<Attendance> records, AttendanceStatus status) {
+        return records.stream()
+                .filter(r -> r.getAttendanceStatus() == status)
+                .count();
     }
 
     private Employee findActiveEmployee(String email) {

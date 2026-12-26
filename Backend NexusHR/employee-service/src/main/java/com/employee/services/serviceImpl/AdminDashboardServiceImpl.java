@@ -64,7 +64,7 @@ public class AdminDashboardServiceImpl implements AdminDashboardService {
 
         AdminDashboardDto.Headcount headcount = new AdminDashboardDto.Headcount(employees.size(), byStatus, byDepartment);
 
-        AttendanceSummaryDto todaySummary = attendanceService.attendanceSummary();
+        AttendanceSummaryDto todaySummary = attendanceService.attendanceSummary(authentication);
 
         long pendingLeaves = leaveRequestRepository.countByStatus(LeaveStatus.PENDING);
 

@@ -33,6 +33,13 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
             LocalDate workDate
     );
 
+    // Same as above, but only a manager's own team
+    @EntityGraph(attributePaths = {"employee"})
+    List<Attendance> findByWorkDateAndEmployeeManagerEmailOrderByCheckInTimeAsc(
+            LocalDate workDate,
+            String managerEmail
+    );
+
     long countByWorkDateAndAttendanceStatus(
             LocalDate workDate,
             AttendanceStatus status

@@ -66,7 +66,7 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public void markAllAsRead(String email) {
         notificationRepository.findByRecipientEmail(email.toLowerCase())
                 .forEach(notification -> {

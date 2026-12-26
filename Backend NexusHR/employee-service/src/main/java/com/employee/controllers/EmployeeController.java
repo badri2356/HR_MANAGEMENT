@@ -6,9 +6,11 @@ import com.employee.dtos.response.ApiResponse;
 import com.employee.messages.SuccessMessages;
 import com.employee.services.service.EmployeeService;
 import jakarta.validation.Valid;
+import org.springframework.cache.annotation.CachePut;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,7 +25,7 @@ public class EmployeeController {
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'HR')")
-    public ResponseEntity<?> save(@RequestBody EmployeeRequestDto requestDto) {
+    public ResponseEntity<?> save(@Valid @RequestBody EmployeeRequestDto requestDto) {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(new ApiResponse<>(Boolean.FALSE,
@@ -32,11 +34,12 @@ public class EmployeeController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> getById(@PathVariable Long id) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'MANAGER')")
+    public ResponseEntity<?> getById(@PathVariable Long id, Authentication authentication) {
         return ResponseEntity
                 .status(HttpStatus.OK)
                 .body(new ApiResponse<>(Boolean.FALSE,
-                        employeeService.getById(id),
+                        employeeService.getById(id, authentication),
                         SuccessMessages.DATA_FETCHED_SUCCESSFULLY));
     }
 
@@ -53,11 +56,12 @@ public class EmployeeController {
     @GetMapping()
     @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'MANAGER')")
     public ResponseEntity<?> getAll(@RequestParam int page,
-                                    @RequestParam int size) {
+                                    @RequestParam int size,
+                                    Authentication authentication) {
         return ResponseEntity
                 .status(HttpStatus.OK)
                 .body(new ApiResponse<>(Boolean.FALSE,
-                        employeeService.getAll(page, size),
+                        employeeService.getAll(page, size, authentication),
                         SuccessMessages.DATA_FETCHED_SUCCESSFULLY)
                 );
     }

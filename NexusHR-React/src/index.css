@@ -1,0 +1,234 @@
+@import "tailwindcss";
+@import "@fontsource-variable/outfit";
+
+/* Dark mode turns on when <html> has the class "dark" (ThemeContext adds/removes it). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- 1. Colour tokens ----------
+   Every colour lives in ONE place. Light values in :root, dark values in .dark.
+   Components never use hex codes; they use these names, so dark mode "just works". */
+:root {
+  --bg:
+    radial-gradient(900px 600px at 12% 8%, rgba(255, 255, 255, 0.55), transparent 60%),
+    radial-gradient(800px 700px at 92% 85%, rgba(56, 66, 80, 0.55), transparent 60%),
+    linear-gradient(160deg, #a9b2bc 0%, #7c8794 50%, #5e6976 100%);
+  --glass: rgba(255, 255, 255, 0.3);   /* frosted panels */
+  --glass2: rgba(255, 255, 255, 0.52); /* buttons, inputs on glass */
+  --solid: #ffffff;                    /* white cards */
+  --line: rgba(255, 255, 255, 0.6);    /* thin borders */
+  --ink: #12161b;                      /* main text */
+  --muted: #2f3740;                    /* secondary text */
+  --dark: #262c34;                     /* the "dark card" (payroll, chips) */
+  --dark-ink: #f3f4f6;
+  --dark-muted: #b4bcc6;
+  --acc: #f2f70a;                      /* NexusHR yellow */
+  --acc-hover: #e4e900;
+  --hatch: rgba(255, 255, 255, 0.75);  /* striped pattern */
+  --track: rgba(18, 22, 27, 0.14);     /* empty part of bars */
+  --danger: #b42318;
+}
+
+.dark {
+  --bg:
+    radial-gradient(900px 600px at 12% 8%, rgba(120, 132, 148, 0.28), transparent 60%),
+    radial-gradient(800px 700px at 92% 85%, rgba(242, 247, 10, 0.07), transparent 60%),
+    linear-gradient(160deg, #1c2129 0%, #12161c 55%, #0b0e12 100%);
+  --glass: rgba(255, 255, 255, 0.055);
+  --glass2: rgba(255, 255, 255, 0.09);
+  --solid: #252b34;
+  --line: rgba(255, 255, 255, 0.12);
+  --ink: #f2f4f6;
+  --muted: #a9b2bd;
+  --dark: #e8ebee;   /* in dark mode the "dark card" becomes light */
+  --dark-ink: #14181d;
+  --dark-muted: #4a535e;
+  --acc-hover: #ffff4d;
+  --hatch: rgba(255, 255, 255, 0.16);
+  --track: rgba(255, 255, 255, 0.14);
+  --danger: #ff8a80;
+}
+
+/* ---------- 2. Let Tailwind use the tokens ----------
+   After this, you can write classes like  text-ink  bg-solid  border-line  bg-acc  */
+@theme inline {
+  --font-sans: "Outfit Variable", Inter, system-ui, sans-serif;
+  --color-glass: var(--glass);
+  --color-glass2: var(--glass2);
+  --color-solid: var(--solid);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-dark: var(--dark);
+  --color-dark-ink: var(--dark-ink);
+  --color-dark-muted: var(--dark-muted);
+  --color-acc: var(--acc);
+  --color-acc-hover: var(--acc-hover);
+  --color-track: var(--track);
+  --color-danger: var(--danger);
+}
+
+/* ---------- 3. Page background ---------- */
+html,
+body,
+#root {
+  min-height: 100%;
+}
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  background: #5e6976;
+  -webkit-font-smoothing: antialiased;
+}
+.dark body {
+  background: #0b0e12;
+}
+/* The gradient sits in a fixed layer behind everything, so it stays put while you scroll */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg);
+}
+
+/* ---------- 4. Reusable pieces of the glass look ---------- */
+@layer components {
+  /* Frosted glass panel */
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    backdrop-filter: blur(24px) saturate(140%);
+    border: 1px solid var(--line);
+    border-radius: 30px;
+  }
+  /* White (light) / grey (dark) card */
+  .card {
+    background: var(--solid);
+    border-radius: 24px;
+  }
+  /* The contrasting card: dark in light mode, light in dark mode */
+  .card-dark {
+    background: var(--dark);
+    color: var(--dark-ink);
+    border-radius: 30px;
+  }
+  /* Pill button */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 46px;
+    padding: 0 22px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--glass2);
+    color: var(--ink);
+    font-size: 15px;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 0.15s;
+  }
+  .pill:hover {
+    background: var(--solid);
+  }
+  .pill:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+  /* Yellow version of the pill */
+  .pill-acc {
+    background: var(--acc);
+    color: #14181d;
+    border-color: transparent;
+  }
+  .pill-acc:hover {
+    background: var(--acc-hover);
+  }
+  /* Round icon button */
+  .round-btn {
+    width: 50px;
+    height: 50px;
+    flex: none;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--glass2);
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .round-btn:hover {
+    background: var(--solid);
+  }
+  /* Text input */
+  .field {
+    width: 100%;
+    height: 54px;
+    padding: 0 20px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--glass2);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+  }
+  .field::placeholder {
+    color: var(--muted);
+  }
+  /* Diagonal stripes (weekends, empty bars) */
+  .hatch {
+    background-image: repeating-linear-gradient(135deg, var(--hatch) 0 1px, transparent 1px 7px);
+  }
+  /* Loading block: grey shape with a light sweep moving over it */
+  .skeleton {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    border-radius: 10px;
+    background: var(--track);
+  }
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--glass2), transparent);
+    transform: translateX(-100%);
+    animation: shimmer 1.6s ease-in-out infinite;
+  }
+  /* card-dark has the opposite colours, so the normal grey would be invisible on it */
+  .card-dark .skeleton {
+    background: color-mix(in srgb, var(--dark-muted) 30%, transparent);
+  }
+  .card-dark .skeleton::after {
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--dark-muted) 30%, transparent), transparent);
+  }
+  /* People who turned off animations on their device get the plain grey block */
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton::after {
+      display: none;
+    }
+  }
+  /* Big thin numbers and headings */
+  .big {
+    font-weight: 300;
+    letter-spacing: -0.025em;
+    line-height: 1;
+  }
+}
+
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Keyboard users see where they are */
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid var(--acc);
+  outline-offset: 2px;
+}

@@ -7,11 +7,13 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 @Configuration
@@ -45,10 +47,9 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
 
                 )
-                .exceptionHandling(e ->
-                        e.authenticationEntryPoint((req, res, ex) ->
-                                res.sendError(401, "Unauthorized"))
-                )
+                // Not logged in (missing, invalid, expired or revoked token) = 401. A wrong role still gives 403.
+                .exceptionHandling(ex ->
+                        ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .addFilterBefore(
                         new JwtAuthenticationFilter(jwtService, redisTemplate), UsernamePasswordAuthenticationFilter.class
                 );

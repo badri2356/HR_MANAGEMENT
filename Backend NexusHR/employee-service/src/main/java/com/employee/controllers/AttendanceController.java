@@ -6,6 +6,7 @@ import com.employee.services.service.AttendanceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -45,18 +46,18 @@ public class AttendanceController {
 
     @GetMapping()
     @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'MANAGER')")
-    public ResponseEntity<?> getAttendanceByDate(@RequestParam LocalDate date) {
+    public ResponseEntity<?> getAttendanceByDate(@RequestParam LocalDate date, Authentication authentication) {
         return ResponseEntity
                 .status(HttpStatus.OK)
-                .body(new ApiResponse<>(Boolean.FALSE, attendanceService.getAttendanceByDate(date), SuccessMessages.DATA_FETCHED_SUCCESSFULLY));
+                .body(new ApiResponse<>(Boolean.FALSE, attendanceService.getAttendanceByDate(date, authentication), SuccessMessages.DATA_FETCHED_SUCCESSFULLY));
     }
 
     @GetMapping("/summary/today")
     @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'MANAGER')")
-    public ResponseEntity<?> attendanceSummary() {
+    public ResponseEntity<?> attendanceSummary(Authentication authentication) {
         return ResponseEntity
                 .status(HttpStatus.OK)
-                .body(new ApiResponse<>(Boolean.FALSE, attendanceService.attendanceSummary(), SuccessMessages.DATA_FETCHED_SUCCESSFULLY));
+                .body(new ApiResponse<>(Boolean.FALSE, attendanceService.attendanceSummary(authentication), SuccessMessages.DATA_FETCHED_SUCCESSFULLY));
     }
 }
 

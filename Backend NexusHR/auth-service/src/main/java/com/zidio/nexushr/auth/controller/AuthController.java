@@ -23,18 +23,6 @@ public class AuthController {
     }
 
     @SecurityRequirements()   // public: no JWT needed
-    @PostMapping("/register")
-    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest registerRequest) {
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(new ApiResponse<>(
-                        Boolean.FALSE,
-                        authService.register(registerRequest),
-                        SuccessMessages.USER_REGISTERED)
-                );
-    }
-
-    @SecurityRequirements()   // public: no JWT needed
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest loginRequest) {
         return ResponseEntity

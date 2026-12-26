@@ -18,16 +18,25 @@ import com.employee.exceptions.ResourceNotFoundException;
 import com.employee.repositories.DepartmentRepository;
 import com.employee.repositories.EmployeeRepository;
 import com.employee.services.service.EmployeeService;
+import com.google.gson.Gson;
+import io.netty.util.internal.StringUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.CachePut;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Map;
@@ -43,12 +52,16 @@ public class EmployeeServiceImpl implements EmployeeService {
     private final DepartmentRepository departmentRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final AuthClient authClient;
+    private final RedisTemplate<String, String> redisTemplate;
+    private final Gson gson;
 
-    public EmployeeServiceImpl(EmployeeRepository employeeRepository, DepartmentRepository departmentRepository, ApplicationEventPublisher eventPublisher, AuthClient authClient) {
+    public EmployeeServiceImpl(EmployeeRepository employeeRepository, DepartmentRepository departmentRepository, ApplicationEventPublisher eventPublisher, AuthClient authClient, RedisTemplate<String, String> redisTemplate, Gson gson) {
         this.employeeRepository = employeeRepository;
         this.departmentRepository = departmentRepository;
         this.eventPublisher = eventPublisher;
         this.authClient = authClient;
+        this.redisTemplate = redisTemplate;
+        this.gson = gson;
     }
 
 
@@ -91,6 +104,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 
         // Managed entity: the change is written on commit, no second save() needed
         saved.setUserId(userId);
+        clearEmployeePages();
 
         return toResponse(saved);
     }
@@ -98,28 +112,45 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     @Override
     @Transactional
-    public PageResponse<EmployeeResponseDto> getAll(int page, int size) {
-//        return employeeRepository.findAll().stream().map(this::toResponse).toList();
+    public PageResponse<EmployeeResponseDto> getAll(int page, int size, Authentication authentication) {
         int safePage = Math.max(page, 0);                  // no negative pages
         int safeSize = Math.min(Math.max(size, 1), 100);   // between 1 and 100
 
         Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by("firstName").ascending());
 
+        // A manager only sees their own team. This must stay above the cache:
+        // the cached pages hold the whole company, for HR and ADMIN only.
+        if (!isHrOrAdmin(authentication)) {
+            Page<Employee> team = employeeRepository.findByManagerEmail(authentication.getName().toLowerCase(), pageable);
+            return new PageResponse<>(team.map(this::toResponse));
+        }
+
+        String data = redisTemplate.opsForValue().get("employees:" + safePage + ":" + safeSize);
+        if (!StringUtil.isNullOrEmpty(data)){
+            PageResponse<EmployeeResponseDto> response = gson.fromJson(data, PageResponse.class);
+            return response;
+        }
+
         Page<Employee> employees = employeeRepository.findAll(pageable);
 
-        return new PageResponse<>(employees.map(this::toResponse));
+        PageResponse<EmployeeResponseDto> response = new PageResponse<>(employees.map(this::toResponse));
+
+        redisTemplate.opsForValue().set("employees:" + safePage + ":" + safeSize, gson.toJson(response), Duration.ofMinutes(5));
+
+        return response;
     }
 
     @Override
     @Transactional
-    public EmployeeResponseDto getById(Long id) {
+    public EmployeeResponseDto getById(Long id, Authentication authentication) {
 
 
         Employee employee = employeeRepository.findById(id).orElseThrow(
                 () -> new ResourceNotFoundException("Employee not found with id " + id)
         );
+        checkCanView(employee, authentication);
 
-        return toResponse(employee);
+        return toResponseWithSkills(employee);
     }
 
     @Override
@@ -130,7 +161,7 @@ public class EmployeeServiceImpl implements EmployeeService {
                 () -> new ResourceNotFoundException("No employee profile found for " + email)
         );
 
-        return toResponse(employee);
+        return toResponseWithSkills(employee);
     }
 
     @Override
@@ -177,6 +208,7 @@ public class EmployeeServiceImpl implements EmployeeService {
 
         Employee save = employeeRepository.save(employee);
 
+        clearEmployeePages();
         return toResponse(save);
     }
 
@@ -204,6 +236,7 @@ public class EmployeeServiceImpl implements EmployeeService {
                 "Your onboarding is complete and your profile is now active."
         ));
 
+        clearEmployeePages();
         return toResponse(save);
     }
 
@@ -226,6 +259,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         employee.setStatus(EmployeeStatus.NOTICE_PERIOD);
         Employee save = employeeRepository.save(employee);
 
+        clearEmployeePages();
         return toResponse(save);
     }
 
@@ -262,6 +296,7 @@ public class EmployeeServiceImpl implements EmployeeService {
             log.warn("Employee {} exited without a linked login account, nothing to disable", save.getId());
         }
 
+        clearEmployeePages();
         return toResponse(save);
     }
 
@@ -282,7 +317,7 @@ public class EmployeeServiceImpl implements EmployeeService {
         employee.getSkills().clear();
         employee.getSkills().addAll(word);
 
-        return toResponse(employeeRepository.save(employee));
+        return toResponseWithSkills(employeeRepository.save(employee));
     }
 
 
@@ -302,6 +337,49 @@ public class EmployeeServiceImpl implements EmployeeService {
         employee.setStatus(EmployeeStatus.ONBOARDING);
         employee.setEmployeeCode("EMP-" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase());
         return employee;
+    }
+
+    // The list pages are cached for 5 minutes. After a change we delete them, so HR sees the new data at once.
+    // We wait for the commit: deleting earlier would let another request cache the old data again.
+    private void clearEmployeePages() {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    Set<String> keys = redisTemplate.keys("employees:*");
+                    if (keys != null && !keys.isEmpty()) {
+                        redisTemplate.delete(keys);
+                    }
+                } catch (Exception e) {
+                    // The change is already saved; the old pages disappear by themselves after 5 minutes
+                    log.warn("Could not clear the employee list cache: {}", e.getMessage());
+                }
+            }
+        });
+    }
+
+    private boolean isHrOrAdmin(Authentication authentication) {
+        return authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_HR") || a.getAuthority().equals("ROLE_ADMIN"));
+    }
+
+    // HR and ADMIN: everyone. A manager: their own team, and themselves.
+    private void checkCanView(Employee employee, Authentication authentication) {
+        String caller = authentication.getName();
+        boolean isSelf = employee.getEmail().equalsIgnoreCase(caller);
+        boolean isTheirManager = employee.getManager() != null
+                && employee.getManager().getEmail().equalsIgnoreCase(caller);
+        if (!isHrOrAdmin(authentication) && !isSelf && !isTheirManager) {
+            throw new AccessDeniedException("You can only view your own team");
+        }
+    }
+
+    // Skills are in a separate table, so reading them costs one extra query per employee.
+    // That's fine for one person, but not for a page of 100, so getAll() uses toResponse().
+    private EmployeeResponseDto toResponseWithSkills(Employee employee) {
+        EmployeeResponseDto response = toResponse(employee);
+        response.setSkills(employee.getSkills().stream().sorted().toList());
+        return response;
     }
 
     private EmployeeResponseDto toResponse(Employee employee) {

@@ -5,6 +5,7 @@ import com.employee.dtos.request.SkillsRequestDto;
 import com.employee.dtos.response.EmployeeResponseDto;
 import com.employee.dtos.response.PageResponse;
 import org.hibernate.query.Page;
+import org.springframework.security.core.Authentication;
 
 import java.util.List;
 
@@ -12,9 +13,9 @@ public interface EmployeeService {
 
     EmployeeResponseDto create(EmployeeRequestDto requestDto);
 
-    PageResponse<EmployeeResponseDto> getAll(int page, int size);
+    PageResponse<EmployeeResponseDto> getAll(int page, int size, Authentication authentication);
 
-    EmployeeResponseDto getById(Long id);
+    EmployeeResponseDto getById(Long id, Authentication authentication);
 
     EmployeeResponseDto getMe(String email);
 

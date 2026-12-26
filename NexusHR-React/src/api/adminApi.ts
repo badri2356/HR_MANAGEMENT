@@ -1,0 +1,41 @@
+import { api, getData, isNotFound } from '../lib/api'
+import type { ApiResponse } from '../types/api'
+import type { AdminDashboard, AttritionPrediction, AttritionRisk, PayrollRun, Salary, SkillGap } from '../types/admin'
+
+// Company-wide calls. The backend answers 403 for anyone who isn't HR or ADMIN.
+
+export const getAdminDashboard = () => getData<AdminDashboard>('/api/dashboard/admin')
+
+// Highest risk first
+export const getAttritionRisks = () => getData<AttritionRisk[]>('/api/insights/attrition')
+// Asks the AI, so it can take a while
+export const getAttritionPrediction = (employeeId: number) =>
+  getData<AttritionPrediction>(`/api/insights/attrition/${employeeId}/prediction`)
+export const getSkillGaps = () => getData<SkillGap[]>('/api/insights/skill-gaps')
+
+// Newest first
+export const getPayrollRuns = () => getData<PayrollRun[]>('/api/payroll/runs')
+export const getPayrollRun = (id: number) => getData<PayrollRun>(`/api/payroll/runs/${id}`)
+
+// month looks like "2026-12". The answer also says who was skipped and why.
+export async function createPayrollRun(month: string) {
+  const res = await api.post<ApiResponse<PayrollRun>>('/api/payroll/runs', null, { params: { month } })
+  return res.data.data
+}
+
+// DRAFT -> PROCESSED -> PAID (both ADMIN only). Only a DRAFT can be deleted (HR and ADMIN).
+export const processPayrollRun = (id: number) => api.patch(`/api/payroll/runs/${id}/process`)
+export const payPayrollRun = (id: number) => api.patch(`/api/payroll/runs/${id}/pay`)
+export const deletePayrollRun = (id: number) => api.delete(`/api/payroll/runs/${id}`)
+
+// 404 = no salary set yet, so we return null
+export async function getSalary(employeeId: number) {
+  try {
+    return await getData<Salary>(`/api/payroll/salary/${employeeId}`)
+  } catch (error) {
+    if (isNotFound(error)) return null
+    throw error
+  }
+}
+export const saveSalary = (employeeId: number, salary: Omit<Salary, 'grossMonthly'>) =>
+  api.put(`/api/payroll/salary/${employeeId}`, salary)

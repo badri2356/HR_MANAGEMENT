@@ -3,6 +3,7 @@ package com.employee.services.service;
 import com.employee.domain.entity.Employee;
 import com.employee.dtos.response.AttendanceResponseDto;
 import com.employee.dtos.response.AttendanceSummaryDto;
+import org.springframework.security.core.Authentication;
 
 import java.time.LocalDate;
 import java.time.YearMonth;
@@ -14,11 +15,11 @@ public interface AttendanceService {
 
     AttendanceResponseDto checkOut(String email);
 
-    AttendanceSummaryDto attendanceSummary();
+    AttendanceSummaryDto attendanceSummary(Authentication authentication);
 
     List<AttendanceResponseDto> getMyAttendance(String email, YearMonth month);
 
-    List<AttendanceResponseDto> getAttendanceByDate(LocalDate date);
+    List<AttendanceResponseDto> getAttendanceByDate(LocalDate date, Authentication authentication);
 
     public List<LocalDate> findAbsentDates(Employee employee, YearMonth month);
 
