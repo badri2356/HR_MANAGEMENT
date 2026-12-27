@@ -20,7 +20,7 @@ export function AddEmployeeForm({ onClose }: { onClose: () => void }) {
 
   const departments = useQuery({ queryKey: ['departments'], queryFn: getDepartments })
   const people = useQuery({ queryKey: ['employees', 'all'], queryFn: () => getEmployees(0, 100) })
-  const managers = people.data?.content.filter((e) => e.employeeStatus === 'ACTIVE') ?? []
+  const managers = people.data?.content?.filter((e) => e.employeeStatus === 'ACTIVE') ?? []
   const listError = departments.error ?? people.error
 
   const mutation = useMutation({

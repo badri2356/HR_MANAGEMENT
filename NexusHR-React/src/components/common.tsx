@@ -59,7 +59,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 
 // Yellow bar on a striped track, e.g. attendance 73.7%
 export function ProgressBar({ value, max = 100, dark = false }: { value: number; max?: number; dark?: boolean }) {
-  const pct = Math.max(0, Math.min(100, (value / max) * 100))
+  const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0
   return (
     <span className="hatch flex h-2.5 overflow-hidden rounded-full bg-track" role="presentation">
       <span className={`rounded-full ${dark ? 'bg-dark' : 'bg-acc'}`} style={{ width: `${pct}%` }} />

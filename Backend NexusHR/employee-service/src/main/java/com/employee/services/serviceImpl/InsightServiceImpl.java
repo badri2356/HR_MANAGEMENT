@@ -1,5 +1,6 @@
 package com.employee.services.serviceImpl;
 
+import com.employee.config.AttendanceProperties;
 import com.employee.domain.entity.*;
 import com.employee.domain.enums.*;
 import com.employee.dtos.response.AttritionInsightDto;
@@ -32,10 +33,12 @@ public class InsightServiceImpl implements InsightService {
     private final GoalRepository goalRepository;
     private final LeaveRequestRepository leaveRequestRepository;
     private final AttendanceService attendanceService;
+    private final AttendanceProperties rules;
 
     public InsightServiceImpl(EmployeeRepository employeeRepository, DepartmentRepository departmentRepository,
                               AttendanceRepository attendanceRepository, PerformanceReviewRepository reviewRepository, GoalRepository goalRepository,
-                              LeaveRequestRepository leaveRequestRepository, AttendanceService attendanceService) {
+                              LeaveRequestRepository leaveRequestRepository, AttendanceService attendanceService,
+                              AttendanceProperties rules) {
         this.employeeRepository = employeeRepository;
         this.departmentRepository = departmentRepository;
         this.attendanceRepository = attendanceRepository;
@@ -43,6 +46,7 @@ public class InsightServiceImpl implements InsightService {
         this.goalRepository = goalRepository;
         this.leaveRequestRepository = leaveRequestRepository;
         this.attendanceService = attendanceService;
+        this.rules = rules;
     }
 
 
@@ -86,12 +90,8 @@ public class InsightServiceImpl implements InsightService {
         } else {
             throw new AccessDeniedException("You are not allowed to view attrition risk");
         }
-        LocalDate firstWorkDate = attendanceRepository.findFirstByOrderByWorkDateAsc()
-                .map(Attendance::getWorkDate)
-                .orElse(null);
-
         return employees.stream()
-                .map(e -> employeeScore(e, firstWorkDate))
+                .map(this::employeeScore)
                 .sorted(Comparator.comparing(AttritionInsightDto::score).reversed())
                 .toList();
     }
@@ -111,19 +111,15 @@ public class InsightServiceImpl implements InsightService {
             throw new AccessDeniedException("You can only view your attrition risk for your own team");
         }
 
-        LocalDate firstWorkDate = attendanceRepository.findFirstByOrderByWorkDateAsc()
-                .map(Attendance::getWorkDate)
-                .orElse(null);
-
-        return employeeScore(employee, firstWorkDate);
+        return employeeScore(employee);
     }
 
-    private AttritionInsightDto employeeScore(Employee employee, LocalDate firstWorkDate) {
+    private AttritionInsightDto employeeScore(Employee employee) {
 
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
         int score = 0;
         List<String> reasons = new ArrayList<>();
-        Double attendanceRate = attendanceRate(employee, firstWorkDate, today);
+        Double attendanceRate = attendanceRate(employee, today);
         if (attendanceRate != null && attendanceRate < 80) {
             score += 30;
             reasons.add("Attendance is " + attendanceRate + "% in recent weeks (below 80%)");
@@ -199,24 +195,25 @@ public class InsightServiceImpl implements InsightService {
         );
     }
 
-    private Double attendanceRate(Employee employee, LocalDate firstWorkDate, LocalDate today) {
+    // Attended days / (attended + absent days), for the last 60 days.
+    // Starts at the joining date if that is later, and ends yesterday or at the exit date.
+    private Double attendanceRate(Employee employee, LocalDate today) {
 
-        if (firstWorkDate == null)
-            return null;
-        LocalDate yesterday = today.minusDays(1);
         LocalDate windowStart = today.minusDays(60);
-        if (windowStart.isBefore(firstWorkDate)) windowStart = firstWorkDate;
         if (windowStart.isBefore(employee.getJoiningDate())) windowStart = employee.getJoiningDate();
-        if (yesterday.isBefore(windowStart))
+        LocalDate windowEnd = today.minusDays(1);
+        if (employee.getExitDate() != null && employee.getExitDate().isBefore(windowEnd)) windowEnd = employee.getExitDate();
+        if (windowEnd.isBefore(windowStart))
             return null;
         final LocalDate from = windowStart;
-        long presentDays = attendanceRepository.findByEmployeeIdAndWorkDateBetweenOrderByWorkDateAsc(employee.getId(), from, yesterday)
+        long presentDays = attendanceRepository.findByEmployeeIdAndWorkDateBetweenOrderByWorkDateAsc(employee.getId(), from, windowEnd)
                 .stream()
                 .filter(a -> a.getAttendanceStatus() != AttendanceStatus.ABSENT)
+                .filter(a -> rules.isWorkingDay(a.getWorkDate()))   // extra work on a weekend or holiday doesn't raise the %
                 .count();
         int absent = 0;
         YearMonth month = YearMonth.from(from);
-        YearMonth lastMonth = YearMonth.from(yesterday);
+        YearMonth lastMonth = YearMonth.from(windowEnd);
         while (!month.isAfter(lastMonth)) {
             absent += (int) attendanceService.findAbsentDates(employee, month)
                     .stream()

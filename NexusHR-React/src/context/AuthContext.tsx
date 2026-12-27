@@ -72,13 +72,9 @@ export function useAuth() {
   return ctx
 }
 
-// Small helpers used by the UI
-export function displayName(user: CurrentUser | null) {
-  return user?.fullName || user?.name || user?.email?.split('@')[0] || 'there'
-}
-
-export function initials(name: string) {
-  return name
+// "Priya Shah" -> "PS"
+export function initials(name: string | null | undefined) {
+  return (name ?? '')
     .split(/[\s.]+/)
     .filter(Boolean)
     .slice(0, 2)

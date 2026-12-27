@@ -1,8 +1,11 @@
-import { NavLink, Outlet } from 'react-router'
-import { displayName, initials, useAuth } from '../context/AuthContext'
-import { hasAnyRole, PAGE_ROLES, userRoles, type Role } from '../lib/roles'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { initials, useAuth } from '../context/AuthContext'
+import { hasAnyRole, PAGE_ROLES, topRoleLabel, type Role } from '../lib/roles'
+import { useMyName } from '../lib/useMyProfile'
 import { Icon, type IconName } from './Icon'
 import { Avatar, Logo } from './common'
+import { ErrorBoundary } from './ErrorBoundary'
+import { Skeleton } from './Skeleton'
 
 // The frame around every logged-in page: glass sidebar on the left, page content on the right.
 // <Outlet /> is where React Router puts the current page (Dashboard, Employees...).
@@ -20,8 +23,8 @@ const NAV: { to: string; label: string; icon: IconName; roles?: readonly Role[] 
 
 export function Layout() {
   const { user, logout } = useAuth()
-  const name = displayName(user)
-  const role = userRoles(user)[0] ?? ''
+  const { pathname } = useLocation()
+  const name = useMyName() // undefined while loading
 
   return (
     <div className="flex min-h-screen flex-col lg:flex-row">
@@ -48,11 +51,14 @@ export function Layout() {
         </nav>
 
         <div className="card mt-auto flex items-center gap-3 rounded-full p-2.5">
-          <Avatar text={initials(name)} size={42} accent />
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-[15px] font-semibold">{name}</span>
-            <span className="text-[13px] text-muted">{role}</span>
-          </span>
+          <Link to="/profile" title={name} className="flex min-w-0 flex-1 items-center gap-3 rounded-full text-ink no-underline">
+            {/* split: for an email, only the part before @ counts */}
+            <Avatar text={initials(name?.split('@')[0])} size={42} accent />
+            <span className="flex min-w-0 flex-1 flex-col">
+              {name ? <span className="truncate text-[15px] font-semibold">{name}</span> : <Skeleton className="my-1 h-3.5 w-24" />}
+              <span className="text-[13px] text-muted">{topRoleLabel(user)}</span>
+            </span>
+          </Link>
           <button type="button" className="round-btn h-10 w-10" onClick={logout} aria-label="Log out" title="Log out">
             <Icon name="logout" size={18} />
           </button>
@@ -60,7 +66,10 @@ export function Layout() {
       </aside>
 
       <main className="flex min-w-0 flex-1 flex-col gap-7 px-5 pb-10 pt-4 lg:px-9 lg:pt-8">
-        <Outlet />
+        {/* key = a crashed page doesn't stay on screen when you open another one */}
+        <ErrorBoundary key={pathname}>
+          <Outlet />
+        </ErrorBoundary>
       </main>
     </div>
   )

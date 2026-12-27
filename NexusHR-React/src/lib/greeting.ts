@@ -1,8 +1,10 @@
 // Shared by all three dashboards.
 
-export function greeting() {
+// "Good morning, Priya Shah". Without a name (still loading): "Good morning"
+export function greeting(name?: string) {
   const h = new Date().getHours()
-  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+  const text = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+  return name ? `${text}, ${name}` : text
 }
 
 // "Saturday, 26 December 2026"

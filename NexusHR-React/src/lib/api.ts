@@ -33,10 +33,16 @@ export function errorMessage(error: unknown, fallback = 'Something went wrong. P
   return fallback
 }
 
-// GET a URL and return only the "data" part of our ApiResponse wrapper
-export async function getData<T>(url: string, params?: Record<string, string>) {
-  const res = await api.get<ApiResponse<T>>(url, { params })
-  return res.data.data
+// GET a URL and return only the "data" part of our ApiResponse wrapper.
+// No data = null (never undefined, because TanStack Query treats undefined as an error).
+export async function getData<T>(url: string, params?: Record<string, string | number>): Promise<T | null> {
+  const res = await api.get<ApiResponse<T | null> | null>(url, { params })
+  return res.data?.data ?? null
+}
+
+// The same for lists: no data = an empty list, so pages can always use .map, .find and .length
+export async function getList<T>(url: string, params?: Record<string, string | number>): Promise<T[]> {
+  return (await getData<T[]>(url, params)) ?? []
 }
 
 // True when the backend answered 404, e.g. "No employee profile found".

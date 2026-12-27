@@ -17,6 +17,15 @@ export function userRoles(user: CurrentUser | null): string[] {
   return (user?.roles ?? []).map((role) => role.replace(/^ROLE_/, ''))
 }
 
+// Strongest first. One user can have several roles, e.g. EMPLOYEE + HR.
+const ROLE_LABELS: [Role, string][] = [['ADMIN', 'Admin'], ['HR', 'HR'], ['MANAGER', 'Manager'], ['EMPLOYEE', 'Employee']]
+
+// The highest role as readable text, for the sidebar. No known role = empty.
+export function topRoleLabel(user: CurrentUser | null) {
+  const mine = userRoles(user)
+  return ROLE_LABELS.find(([role]) => mine.includes(role))?.[1] ?? ''
+}
+
 // True if the user has at least one of the allowed roles.
 //
 // This only controls what we SHOW. The real protection is @PreAuthorize in the backend.

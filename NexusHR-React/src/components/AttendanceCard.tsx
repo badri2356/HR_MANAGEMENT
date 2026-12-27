@@ -38,7 +38,7 @@ export function AttendanceCard() {
                 <button type="button" className="pill pill-acc" disabled={busy} onClick={() => outMutation.mutate()}>
                   {busy ? 'Checking out…' : 'Check out'}
                 </button>
-                <span className="text-sm text-muted">You can check out once a day. Under 4 hours counts as a half day.</span>
+                <span className="text-sm text-muted">You can check out once a day. 8 hours or more is a full day, 4 to 8 hours a half day, under 4 hours counts as absent.</span>
               </div>
             )}
             {actionError && <p className="m-0 text-danger" role="alert">{errorMessage(actionError)}</p>}
@@ -59,7 +59,7 @@ function TodayTimes({ record }: { record: Attendance }) {
       </div>
       <span className="text-muted">
         {record.checkOutTime
-          ? `Checked out at ${shortTime(record.checkOutTime)}${minutes === null ? '' : ` · ${hoursText(minutes)} worked`}`
+          ? `Checked out at ${shortTime(record.checkOutTime)}${minutes == null ? '' : ` · ${hoursText(minutes)} worked`}`
           : 'Checked in. Have a good day!'}
       </span>
     </>

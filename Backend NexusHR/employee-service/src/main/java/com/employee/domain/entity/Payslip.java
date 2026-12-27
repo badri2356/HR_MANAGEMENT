@@ -29,6 +29,9 @@ public class Payslip extends BaseEntity {
     private int absentDays;
 
     @Column(nullable = false)
+    private int halfDays;
+
+    @Column(nullable = false)
     private BigDecimal basic;
 
     @Column(nullable = false)

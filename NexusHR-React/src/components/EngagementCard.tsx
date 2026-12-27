@@ -10,7 +10,7 @@ import { QueryCard } from './QueryCard'
 export function EngagementCard({ scope }: { scope: 'company' | 'department' }) {
   const month = officeMonth()
   const query = useQuery({ queryKey: ['engagement', 'results', month], queryFn: () => getEngagementResults(month) })
-  const pick = (r: EngagementResults) => (scope === 'company' ? r.company : r.departments[0])
+  const pick = (r: EngagementResults) => (scope === 'company' ? r.company : r.departments?.[0])
 
   return (
     <QueryCard
@@ -36,7 +36,7 @@ function Scores({ score: s, month }: { score: EngagementScore; month: string }) 
   return (
     <>
       <div className="flex flex-wrap items-end gap-3">
-        <span className="big text-[44px]">{s.engagementPercent}%</span>
+        <span className="big text-[44px]">{s.engagementPercent ?? '—'}%</span>
         <span className="pb-1 text-sm text-muted">{s.name} · {answers} · {monthText(month)}</span>
       </div>
       <div className="flex gap-2">

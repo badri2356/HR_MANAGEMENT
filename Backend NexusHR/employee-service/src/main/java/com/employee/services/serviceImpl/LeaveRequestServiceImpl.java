@@ -1,5 +1,6 @@
 package com.employee.services.serviceImpl;
 
+import com.employee.config.AttendanceProperties;
 import com.employee.domain.entity.Employee;
 import com.employee.domain.entity.LeaveRequest;
 import com.employee.domain.enums.EmployeeStatus;
@@ -23,7 +24,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Arrays;
@@ -38,11 +38,13 @@ public class LeaveRequestServiceImpl implements LeaveService {
     private final LeaveRequestRepository leaveRequestRepository;
     private final EmployeeRepository employeeRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final AttendanceProperties rules;
 
-    public LeaveRequestServiceImpl(LeaveRequestRepository leaveRequestRepository, EmployeeRepository employeeRepository, ApplicationEventPublisher eventPublisher) {
+    public LeaveRequestServiceImpl(LeaveRequestRepository leaveRequestRepository, EmployeeRepository employeeRepository, ApplicationEventPublisher eventPublisher, AttendanceProperties rules) {
         this.leaveRequestRepository = leaveRequestRepository;
         this.employeeRepository = employeeRepository;
         this.eventPublisher = eventPublisher;
+        this.rules = rules;
     }
 
 
@@ -66,7 +68,7 @@ public class LeaveRequestServiceImpl implements LeaveService {
 
         int totalDays = countWorkingDays(request.getFromDate(), request.getToDate());
         if (totalDays == 0) {
-            throw new IllegalStateException("The selected days are only weekend");
+            throw new IllegalStateException("The selected days are only weekends or holidays");
         }
         List<LeaveRequest> existingLeave = leaveRequestRepository.findByEmployeeIdOrderByFromDateDesc(employee.getId());
 
@@ -164,7 +166,11 @@ public class LeaveRequestServiceImpl implements LeaveService {
             throw new AccessDeniedException("You are not allowed to view pending leave requests");
         }
 
-        return requests.stream().map(this::toResponse).toList();
+        // Nobody can decide their own leave, so their own requests aren't in this list
+        return requests.stream()
+                .filter(r -> !r.getEmployee().getEmail().equalsIgnoreCase(authentication.getName()))
+                .map(this::toResponse)
+                .toList();
     }
 
     private boolean hasRole(Authentication authentication, String role) {
@@ -249,9 +255,10 @@ public class LeaveRequestServiceImpl implements LeaveService {
                                 a.getAuthority().equals("ROLE_ADMIN"));
     }
 
-    private static int countWorkingDays(LocalDate from, LocalDate to) {
+    // Weekends and holidays don't use up leave
+    private int countWorkingDays(LocalDate from, LocalDate to) {
         long count = from.datesUntil(to.plusDays(1))
-                .filter(day -> day.getDayOfWeek() != DayOfWeek.SATURDAY && day.getDayOfWeek() != DayOfWeek.SUNDAY)
+                .filter(rules::isWorkingDay)
                 .count();
         return (int) count;
     }

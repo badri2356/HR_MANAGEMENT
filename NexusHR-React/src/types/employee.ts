@@ -45,7 +45,7 @@ export interface NewEmployee {
 // ---------- small helpers the pages will use ----------
 
 export function fullName(e: Employee) {
-  return `${e.firstName} ${e.lastName}`.trim()
+  return `${e.firstName ?? ''} ${e.lastName ?? ''}`.trim() || '—'
 }
 
 export function employeeInitials(e: Employee) {
@@ -53,7 +53,8 @@ export function employeeInitials(e: Employee) {
 }
 
 // Java enum -> readable text: "FULL_TIME" -> "Full time"
-export function enumLabel(value: string) {
+export function enumLabel(value: string | null | undefined) {
+  if (!value) return '—'
   const text = value.replaceAll('_', ' ').toLowerCase()
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
@@ -64,7 +65,7 @@ export function statusLabel(status: EmployeeStatus) {
 }
 
 // "2025-06-02" -> "2 Jun 2025"
-export function formatDate(value: string | null) {
+export function formatDate(value: string | null | undefined) {
   if (!value) return '—'
   return new Date(value + 'T00:00:00').toLocaleDateString('en-IN', {
     day: 'numeric', month: 'short', year: 'numeric',

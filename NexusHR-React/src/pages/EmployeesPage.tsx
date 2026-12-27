@@ -30,6 +30,7 @@ export function EmployeesPage() {
     placeholderData: keepPreviousData, // keep showing the old page while the next one loads
   })
 
+  const loaded = data !== undefined // null = the backend answered without data, shown as empty
   const employees = data?.content ?? []
 
   // Filter + search work on the employees of THIS page only (see note in the chat).
@@ -37,14 +38,14 @@ export function EmployeesPage() {
   const shown = employees.filter(
     (e) =>
       (filter === 'ALL' || e.employeeStatus === filter) &&
-      (!q || fullName(e).toLowerCase().includes(q) || e.email.toLowerCase().includes(q)),
+      (!q || fullName(e).toLowerCase().includes(q) || (e.email ?? '').toLowerCase().includes(q)),
   )
 
   return (
     <>
       <PageHeader
         title="Employees"
-        subtitle={data ? `${data.totalElements} people` : isError ? 'Not available' : <Skeleton className="my-1 h-4 w-20" />}
+        subtitle={loaded ? `${data?.totalElements ?? employees.length} people` : isError ? 'Not available' : <Skeleton className="my-1 h-4 w-20" />}
         actions={
           // Managers can view the list, but only ADMIN and HR can create (same rule as the backend)
           <ShowFor roles={['ADMIN', 'HR']}>
@@ -99,14 +100,14 @@ export function EmployeesPage() {
       )}
 
       {/* 3. Loaded but nothing to show */}
-      {data && shown.length === 0 && (
+      {loaded && shown.length === 0 && (
         <div className="glass flex justify-center p-9 text-[17px]">
           {employees.length === 0 ? 'No employees to show yet.' : 'Nobody matches on this page. Try another filter or search.'}
         </div>
       )}
 
       {/* 4. The cards */}
-      {data && shown.length > 0 && (
+      {loaded && shown.length > 0 && (
         <div className={`grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-[18px] ${isFetching ? 'opacity-60' : ''}`}>
           {shown.map((e) => (
             <EmployeeCard key={e.id} employee={e} />

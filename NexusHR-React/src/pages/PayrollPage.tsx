@@ -106,14 +106,16 @@ function RunRow({ run }: { run: PayrollRun }) {
 
 function Payslips({ runId }: { runId: number }) {
   const { data, isError, error, refetch } = useQuery({ queryKey: ['payroll', 'run', runId], queryFn: () => getPayrollRun(runId) })
-  if (data) {
+  if (data !== undefined) {
+    const payslips = data?.payslips ?? []
+    if (payslips.length === 0) return <span className="text-sm text-muted">No payslips in this run.</span>
     return (
       <ul className="m-0 flex list-none flex-col p-0">
-        {data.payslips.map((p) => (
+        {payslips.map((p) => (
           <li key={p.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-track py-3">
             <span className="flex flex-col">
               <span>{p.employeeName}</span>
-              <span className="text-sm text-muted">{p.absentDays} of {p.workingDays} days absent</span>
+              <span className="text-sm text-muted">{p.absentDays} of {p.workingDays} days absent{p.halfDays > 0 && ` · ${p.halfDays} half ${p.halfDays === 1 ? 'day' : 'days'}`}</span>
             </span>
             <span className="flex flex-col items-end">
               <span>{rupees(p.netPay)}</span>
@@ -154,9 +156,12 @@ function NewRunCard() {
       <button type="button" className="pill pill-acc" disabled={mutation.isPending} onClick={() => mutation.mutate(month)}>
         {mutation.isPending ? 'Calculating…' : 'Create draft'}
       </button>
-      {mutation.data && (
+      {mutation.isSuccess && (
         <div role="status" className="flex flex-col gap-1">
-          <span>Draft created for {mutation.data.employeeCount} {mutation.data.employeeCount === 1 ? 'employee' : 'employees'}.</span>
+          <span>
+            Draft created
+            {mutation.data?.employeeCount != null && ` for ${mutation.data.employeeCount} ${mutation.data.employeeCount === 1 ? 'employee' : 'employees'}`}.
+          </span>
           {skipped.length > 0 && <span className="text-sm text-muted">Skipped: {skipped.join(', ')}</span>}
         </div>
       )}
@@ -171,7 +176,7 @@ function SalaryCard() {
   const [employeeId, setEmployeeId] = useState('')
   const people = useQuery({ queryKey: ['employees', 'all'], queryFn: () => getEmployees(0, 100) })
   return (
-    <QueryCard title="Monthly salary" query={people} size="" isEmpty={(p) => p.content.length === 0} emptyText="No employees yet." skeleton={<FormSkeleton />}>
+    <QueryCard title="Monthly salary" query={people} size="" isEmpty={(p) => !p.content?.length} emptyText="No employees yet." skeleton={<FormSkeleton />}>
       {(page) => (
         <>
           <SelectField label="Employee" value={employeeId} onChange={setEmployeeId}>
@@ -201,7 +206,7 @@ function SalaryLoader({ employeeId }: { employeeId: number }) {
 
 function SalaryForm({ employeeId, salary }: { employeeId: number; salary: Salary | null }) {
   const refresh = useRefreshPayroll()
-  const [basic, setBasic] = useState(salary ? String(salary.basic) : '')
+  const [basic, setBasic] = useState(String(salary?.basic ?? ''))
   const [hra, setHra] = useState(String(salary?.hra ?? 0))
   const [allowances, setAllowances] = useState(String(salary?.allowances ?? 0))
   const [pfApplicable, setPfApplicable] = useState(salary?.pfApplicable ?? true)

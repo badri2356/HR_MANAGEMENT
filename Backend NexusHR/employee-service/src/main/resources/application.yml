@@ -79,6 +79,13 @@ management:
 
 app:
   upload-dir: ${UPLOAD_DIR:uploads}
+  attendance:                                              # office rules, all in Asia/Kolkata time
+    office-start: "09:45"                                  # check-in after this = LATE
+    full-day-hours: 8                                      # 8h or more = PRESENT (or LATE)
+    half-day-hours: 4                                      # 4h to under 8h = HALF_DAY, less = ABSENT
+    holidays:                                              # days off, treated like a weekend. Add new ones here
+      - "2026-12-25"
+      - "2027-01-26"
   mail:                                                    # NEW
     from: ${MAIL_USERNAME:no-reply@nexushr.com}            # the sender address
     redirect-to: ${MAIL_REDIRECT_TO:}                      # testing only: send every email here

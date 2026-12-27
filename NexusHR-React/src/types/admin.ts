@@ -64,6 +64,7 @@ export interface RunPayslip {
   employeeName: string
   workingDays: number
   absentDays: number
+  halfDays: number // each one loses half a day's pay
   grossPay: number
   totalDeduction: number
   netPay: number

@@ -8,24 +8,22 @@ import { LeaveBalanceCard } from '../components/LeaveBalanceCard'
 import { NotificationsCard } from '../components/NotificationsCard'
 import { QueryCard } from '../components/QueryCard'
 import { ListSkeleton } from '../components/Skeleton'
-import { displayName, useAuth } from '../context/AuthContext'
 import { errorMessage, isNotFound } from '../lib/api'
 import { greeting, todayText } from '../lib/greeting'
 import { rupees } from '../lib/money'
 import { monthText, officeMonth } from '../lib/officeTime'
-import { useMyProfile } from '../lib/useMyProfile'
+import { useMyName, useMyProfile } from '../lib/useMyProfile'
 import { enumLabel, formatDate } from '../types/employee'
 import type { PulseAnswer } from '../types/selfService'
 
 // The employee's home page. Every card shows only the logged-in person's own data.
 export function EmployeeDashboard() {
-  const { user } = useAuth()
   const profile = useMyProfile()
-  const firstName = profile.data?.firstName ?? displayName(user).split(' ')[0]
+  const name = useMyName()
 
   return (
     <>
-      <PageHeader title={`${greeting()}, ${firstName}`} subtitle={todayText()} />
+      <PageHeader title={greeting(name)} subtitle={todayText()} />
       {isNotFound(profile.error) ? (
         <NoProfilePanel />
       ) : (
@@ -126,21 +124,17 @@ function PulseCard() {
   const month = officeMonth()
   const query = useQuery({ queryKey: ['pulse', 'me', month], queryFn: () => getMyPulse(month) })
   return (
-    <QueryCard title="Pulse check" query={query} action={query.data === null && <Chip>Pending</Chip>}>
-      {(answer) =>
-        answer === null ? (
-          <PulseForm />
-        ) : (
-          <>
-            <span className="text-muted">Thanks, you answered for {monthText(month)}.</span>
-            <div className="flex gap-2">
-              {QUESTIONS.map((q) => (
-                <VerticalBar key={q.key} label={q.short} value={answer[q.key]} max={5} />
-              ))}
-            </div>
-          </>
-        )
-      }
+    <QueryCard title="Pulse check" query={query} action={query.data === null && <Chip>Pending</Chip>} whenNull={<PulseForm />}>
+      {(answer) => (
+        <>
+          <span className="text-muted">Thanks, you answered for {monthText(month)}.</span>
+          <div className="flex gap-2">
+            {QUESTIONS.map((q) => (
+              <VerticalBar key={q.key} label={q.short} value={answer[q.key] ?? 0} max={5} />
+            ))}
+          </div>
+        </>
+      )}
     </QueryCard>
   )
 }

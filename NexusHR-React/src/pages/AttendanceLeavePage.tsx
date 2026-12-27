@@ -222,7 +222,7 @@ function MonthAttendanceCard() {
                 <span className="min-w-[100px]">{formatDate(r.workDate)}</span>
                 <span className="text-sm text-muted">
                   {shortTime(r.checkInTime)} – {r.checkOutTime ? shortTime(r.checkOutTime) : '…'}
-                  {r.workedMinutes !== null && ` · ${hoursText(r.workedMinutes)}`}
+                  {r.workedMinutes != null && ` · ${hoursText(r.workedMinutes)}`}
                 </span>
                 <Chip tone={r.status === 'PRESENT' ? 'acc' : 'outline'}>{enumLabel(r.status)}</Chip>
               </li>

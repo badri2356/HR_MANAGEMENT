@@ -176,6 +176,13 @@
             <artifactId>feign-hc5</artifactId>
         </dependency>
 
+        <!-- OpenPDF: free library (LGPL/MPL) to create PDF files, used for payslips -->
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+            <version>2.2.4</version>
+        </dependency>
+
     </dependencies>
 
     <dependencyManagement>

@@ -23,6 +23,9 @@ public interface AttendanceService {
 
     public List<LocalDate> findAbsentDates(Employee employee, YearMonth month);
 
+    // Working days the employee was there for only half the day (approved leave not counted)
+    List<LocalDate> findHalfDays(Employee employee, YearMonth month);
+
     // True if at least one attendance record exists in the month (i.e. the month was tracked)
     public boolean hasAttendanceData(YearMonth month);
 }

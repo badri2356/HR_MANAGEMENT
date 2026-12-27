@@ -1,5 +1,6 @@
 package com.employee.services.serviceImpl;
 
+import com.employee.config.AttendanceProperties;
 import com.employee.domain.entity.Employee;
 import com.employee.domain.entity.PayrollRun;
 import com.employee.domain.entity.Payslip;
@@ -26,7 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -43,6 +43,7 @@ public class PayrollServiceImpl implements PayrollService {
     public static final BigDecimal PF_RATE = new BigDecimal("0.12");
     public static final BigDecimal PROFESSIONAL_TAX = new BigDecimal("200.00");
     public static final BigDecimal TDS_RATE = new BigDecimal("0.05");
+    private static final BigDecimal HALF = new BigDecimal("0.5");
 
     private final SalaryStructureRepository salaryStructureRepository;
     private final PayslipRepository payslipRepository;
@@ -50,19 +51,22 @@ public class PayrollServiceImpl implements PayrollService {
     private final AttendanceService attendanceService;
     private final PayrollRunRepository payrollRunRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final AttendanceProperties rules;
 
     public PayrollServiceImpl(SalaryStructureRepository salaryStructureRepository,
                               PayslipRepository payslipRepository,
                               EmployeeRepository employeeRepository,
                               AttendanceRepository attendanceRepository,
                               AttendanceService attendanceService,
-                              PayrollRunRepository payrollRunRepository, ApplicationEventPublisher eventPublisher) {
+                              PayrollRunRepository payrollRunRepository, ApplicationEventPublisher eventPublisher,
+                              AttendanceProperties rules) {
         this.salaryStructureRepository = salaryStructureRepository;
         this.payslipRepository = payslipRepository;
         this.employeeRepository = employeeRepository;
         this.attendanceService = attendanceService;
         this.payrollRunRepository = payrollRunRepository;
         this.eventPublisher = eventPublisher;
+        this.rules = rules;
     }
 
     @Override
@@ -131,7 +135,7 @@ public class PayrollServiceImpl implements PayrollService {
                     + ". Payroll would treat everyone as absent, so it can't be run.");
         }
 
-        // 3. Working days in the month (Mon–Fri), e.g. 22 for October 2026
+        // 3. Working days in the month (Mon–Fri without holidays), e.g. 22 for October 2026
         LocalDate startDate = month.atDay(1);
         LocalDate endDate = month.atEndOfMonth();
         int workingDays = countWorkingDays(startDate, endDate);
@@ -174,7 +178,8 @@ public class PayrollServiceImpl implements PayrollService {
             }
 
             int absentDays = attendanceService.findAbsentDates(employee, month).size();
-            payslips.add(calculatePayslip(run, employee, salary, workingDays, employedDays, absentDays));
+            int halfDays = attendanceService.findHalfDays(employee, month).size();
+            payslips.add(calculatePayslip(run, employee, salary, workingDays, employedDays, absentDays, halfDays));
         }
 
         // 8. Nobody could be paid → stop; @Transactional rolls back the empty run too
@@ -195,15 +200,16 @@ public class PayrollServiceImpl implements PayrollService {
     }
 
     private Payslip calculatePayslip(PayrollRun run, Employee employee, SalaryStructure salary,
-                                     int workingDays, int employedDays, int absentDays) {
+                                     int workingDays, int employedDays, int absentDays, int halfDays) {
 
         int safeAbsentDays = Math.min(Math.max(absentDays, 0), employedDays);   // never negative, never more than employed days
-        int payableDays = employedDays - safeAbsentDays;
+        int safeHalfDays = Math.min(Math.max(halfDays, 0), employedDays - safeAbsentDays);
 
         BigDecimal days = BigDecimal.valueOf(workingDays);
         BigDecimal employed = BigDecimal.valueOf(employedDays);
-        BigDecimal absent = BigDecimal.valueOf(safeAbsentDays);
-        BigDecimal payable = BigDecimal.valueOf(payableDays);
+        // An absent day loses the whole day's pay, a half day loses half of it. 1 absent + 1 half day = 1.5
+        BigDecimal unpaid = BigDecimal.valueOf(safeAbsentDays).add(HALF.multiply(BigDecimal.valueOf(safeHalfDays)));
+        BigDecimal payable = employed.subtract(unpaid);
 
         // 1. Full monthly salary (from the salary structure)
         BigDecimal monthlySalary = salary.getBasic().add(salary.getHra()).add(salary.getAllowances());
@@ -215,8 +221,8 @@ public class PayrollServiceImpl implements PayrollService {
         // 3. Earnings for the days employed (prorated for mid-month joiners and leavers)
         BigDecimal grossEarnings = money(perDaySalary.multiply(employed));
 
-        // 4. Loss of pay covers ONLY absent days
-        BigDecimal lossOfPay = money(perDaySalary.multiply(absent));
+        // 4. Loss of pay covers ONLY absent days and half days
+        BigDecimal lossOfPay = money(perDaySalary.multiply(unpaid));
 
         // 5. What is actually paid
         BigDecimal grossPay = grossEarnings.subtract(lossOfPay);
@@ -240,6 +246,7 @@ public class PayrollServiceImpl implements PayrollService {
         payslip.setEmployee(employee);
         payslip.setWorkingDays(workingDays);
         payslip.setAbsentDays(safeAbsentDays);
+        payslip.setHalfDays(safeHalfDays);
         payslip.setBasic(salary.getBasic());               // original monthly components, kept as a snapshot
         payslip.setHra(salary.getHra());
         payslip.setAllowances(salary.getAllowances());
@@ -371,16 +378,14 @@ public class PayrollServiceImpl implements PayrollService {
                 .anyMatch(a -> a.getAuthority().equals("ROLE_HR") || a.getAuthority().equals("ROLE_ADMIN"));
     }
 
-    private static int countWorkingDays(LocalDate from, LocalDate to) {
+    private int countWorkingDays(LocalDate from, LocalDate to) {
 
         return (int) from.datesUntil(to.plusDays(1))
-                .filter(day ->
-                        day.getDayOfWeek() != DayOfWeek.SATURDAY
-                                && day.getDayOfWeek() != DayOfWeek.SUNDAY)
+                .filter(rules::isWorkingDay)
                 .count();
     }
 
-    private static int countEmployeeWorkingDays(Employee employee, LocalDate monthStart, LocalDate monthEnd) {
+    private int countEmployeeWorkingDays(Employee employee, LocalDate monthStart, LocalDate monthEnd) {
         LocalDate from = employee.getJoiningDate().isAfter(monthStart)
                 ? employee.getJoiningDate()
                 : monthStart;
@@ -423,6 +428,7 @@ public class PayrollServiceImpl implements PayrollService {
         response.setEmployeeName(p.getEmployee().getFirstName() + " " + p.getEmployee().getLastName());
         response.setWorkingDays(p.getWorkingDays());
         response.setAbsentDays(p.getAbsentDays());
+        response.setHalfDays(p.getHalfDays());
         response.setBasic(p.getBasic());
         response.setHra(p.getHra());
         response.setAllowance(p.getAllowances());

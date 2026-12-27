@@ -12,7 +12,8 @@ export function officeMonth() {
 }
 
 // "2026-11" -> "November 2026"
-export function monthText(month: string) {
+export function monthText(month: string | null | undefined) {
+  if (!month) return '—'
   return new Date(month + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
 }
 
@@ -23,8 +24,8 @@ export function addMonths(month: string, count: number) {
 }
 
 // "09:30:00" -> "09:30"
-export function shortTime(time: string) {
-  return time.slice(0, 5)
+export function shortTime(time: string | null | undefined) {
+  return time?.slice(0, 5) ?? '—'
 }
 
 // 545 -> "9h 5m"

@@ -15,12 +15,21 @@ HR system (Zidio internship project). The user is learning: use simple English.
 - No fake numbers. If an endpoint does not exist, say so and show "coming soon".
 - Never ask for passwords. The user does the tests that need a login.
 
-## Project status (26 Dec 2026)
+## Decisions (don't ask again)
 
-**Done (nothing is committed)**
+- `GET /api/departments` stays public (27 Dec 2026).
+- Leave days skip weekends and holidays (27 Dec 2026).
+
+## Project status (27 Dec 2026)
+
+**Git:** committed and pushed up to `2a839f6` (26 Dec, branch `fix/401-403-and-revoked-tokens`). Not committed: the items marked (new) below. Check `git status` for the current state.
+
+**Done**
 - All pages use real data: role-based dashboards (HR/Admin, Manager, Employee), My profile, Employees (add, approve), Attendance & leave, Payroll, Performance, AI insights.
 - Skeleton loaders on all pages. Sample data removed. README updated.
 - Backend fixes: see `BACKEND_CHANGES.md`.
+- (new) Null-safe pages, `ErrorBoundary` around each page, real name and highest role in the sidebar.
+- (new) Attendance rules, holidays, half-day pay, and leave rules in employee-service. Tested with mocks only: restart employee-service (migration V13) and test for real.
 - Frontend build passes. Pages were checked in Chrome with a fake server only.
 
 **In progress: test checklist with the real backend**
@@ -34,12 +43,11 @@ HR system (Zidio internship project). The user is learning: use simple English.
 
 **Next**
 1. Finish the checklist and fix what fails.
-2. User decides: make `GET /api/departments` login-only? It is public now, on purpose in `SecurityConfig`, but only Add employee uses it.
-3. Missing endpoints: payslip download, employee export.
-4. Missing screens: edit/offboard/exit employee, edit skills, documents.
+2. Missing endpoints: payslip download, employee export.
+3. Missing screens: edit/offboard/exit employee, edit skills, documents.
 
 **Open bugs and limits**
-- No failed tests known. `EmployeeServiceApplicationTests` was not run; it is the only backend test in employee-service.
+- No failed tests known. employee-service: `AttendanceRulesTests` and `LeaveRulesTests` pass. `EmployeeServiceApplicationTests` was not run: it needs the real database.
 - An empty database has no way to create the first admin. Old self-registered accounts should be reviewed.
 - Dropdowns and the Performance team list load only 100 employees. Search on Employees covers only the current page.
 - HR headcount and attrition can be 5 minutes old (cache).

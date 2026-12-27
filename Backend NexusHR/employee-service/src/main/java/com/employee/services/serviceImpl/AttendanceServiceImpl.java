@@ -1,5 +1,6 @@
 package com.employee.services.serviceImpl;
 
+import com.employee.config.AttendanceProperties;
 import com.employee.domain.entity.Attendance;
 import com.employee.domain.entity.Employee;
 import com.employee.domain.enums.AttendanceStatus;
@@ -13,31 +14,32 @@ import com.employee.repositories.AttendanceRepository;
 import com.employee.repositories.EmployeeRepository;
 import com.employee.repositories.LeaveRequestRepository;
 import com.employee.services.service.AttendanceService;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.*;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 @Service
 public class AttendanceServiceImpl implements AttendanceService {
 
     private static final ZoneId OFFICE_ZONE = ZoneId.of("Asia/Kolkata");
-    private static final LocalTime LATE_AFTER = LocalTime.of(9, 45);
-    private static final int HALF_DAY = 4 * 60;
 
     private final AttendanceRepository attendanceRepository;
     private final EmployeeRepository employeeRepository;
     private final LeaveRequestRepository leaveRequestRepository;
+    private final AttendanceProperties rules;
 
-    public AttendanceServiceImpl(AttendanceRepository attendanceRepository, EmployeeRepository employeeRepository, LeaveRequestRepository leaveRequestRepository) {
+    public AttendanceServiceImpl(AttendanceRepository attendanceRepository, EmployeeRepository employeeRepository, LeaveRequestRepository leaveRequestRepository, AttendanceProperties rules) {
         this.attendanceRepository = attendanceRepository;
         this.employeeRepository = employeeRepository;
         this.leaveRequestRepository = leaveRequestRepository;
+        this.rules = rules;
     }
 
     @Override
@@ -57,7 +59,7 @@ public class AttendanceServiceImpl implements AttendanceService {
         attendance.setEmployee(activeEmployee);
         attendance.setWorkDate(today);
         attendance.setCheckInTime(now);
-        attendance.setAttendanceStatus(now.isAfter(LATE_AFTER) ? AttendanceStatus.LATE : AttendanceStatus.PRESENT);
+        attendance.setAttendanceStatus(now.isAfter(rules.officeStart()) ? AttendanceStatus.LATE : AttendanceStatus.PRESENT);
 
         Attendance save = attendanceRepository.save(attendance);
 
@@ -83,11 +85,19 @@ public class AttendanceServiceImpl implements AttendanceService {
 
         attendance.setCheckOutTime(now);
         attendance.setWorkedMinutes(worked);
-        if (worked < HALF_DAY) {
-            attendance.setAttendanceStatus(AttendanceStatus.HALF_DAY);
-        }
+        attendance.setAttendanceStatus(rules.statusAtCheckOut(worked, attendance.getAttendanceStatus()));
 
         return toResponse(attendanceRepository.save(attendance));
+    }
+
+    // Every night: a past day without a check-out becomes a half day, because we don't know how long they worked.
+    // It checks all past days, so a night when the server was off is fixed the next time.
+    @Scheduled(cron = "0 5 0 * * *", zone = "Asia/Kolkata")
+    @Transactional
+    public void closeForgottenCheckOuts() {
+        attendanceRepository.findByWorkDateBeforeAndCheckOutTimeIsNullAndAttendanceStatusIn(
+                        LocalDate.now(OFFICE_ZONE), List.of(AttendanceStatus.PRESENT, AttendanceStatus.LATE))
+                .forEach(a -> a.setAttendanceStatus(AttendanceStatus.HALF_DAY));   // saved when the transaction ends
     }
 
     @Override
@@ -147,28 +157,36 @@ public class AttendanceServiceImpl implements AttendanceService {
     }
 
 
+    // Working days with no attendance record, or with one marked ABSENT
+    @Override
     @Transactional(readOnly = true)
     public List<LocalDate> findAbsentDates(Employee employee, YearMonth month) {
-        Set<LocalDate> approvedLeaveDates = leaveRequestRepository.findByEmployeeIdOrderByFromDateDesc(employee.getId())
-                .stream()
-                .filter(l -> l.getStatus() == LeaveStatus.APPROVED)
-                .flatMap(l -> l.getFromDate().datesUntil(l.getToDate().plusDays(1)))
-                .collect(Collectors.toSet());
+        Map<LocalDate, AttendanceStatus> statusByDay = statusByDay(employee, month);
 
-        Set<LocalDate> holidays = Set.of();   // no holiday calendar yet; future work
+        return expectedDays(employee, month).stream()
+                .filter(day -> !statusByDay.containsKey(day) || statusByDay.get(day) == AttendanceStatus.ABSENT)
+                .toList();
+    }
 
-        return findAbsentDates(employee, month, approvedLeaveDates, holidays);
+    @Override
+    @Transactional(readOnly = true)
+    public List<LocalDate> findHalfDays(Employee employee, YearMonth month) {
+        Map<LocalDate, AttendanceStatus> statusByDay = statusByDay(employee, month);
+
+        return expectedDays(employee, month).stream()
+                .filter(day -> statusByDay.get(day) == AttendanceStatus.HALF_DAY)
+                .toList();
     }
 
     // True if at least one attendance record exists in the month (i.e. the month was tracked)
+    @Override
     public boolean hasAttendanceData(YearMonth month) {
         return attendanceRepository.existsByWorkDateBetween(month.atDay(1), month.atEndOfMonth());
     }
 
-    @Transactional(readOnly = true)
-    public List<LocalDate> findAbsentDates(Employee employee, YearMonth month,
-                                           Set<LocalDate> approvedLeaveDates, Set<LocalDate> holidays) {
-
+    // The days this employee had to work in the month: from the joining date to the exit date, never after yesterday,
+    // without weekends, holidays and approved leave
+    private List<LocalDate> expectedDays(Employee employee, YearMonth month) {
         LocalDate start = month.atDay(1);
         if (employee.getJoiningDate().isAfter(start)) {
             start = employee.getJoiningDate();
@@ -186,32 +204,24 @@ public class AttendanceServiceImpl implements AttendanceService {
             return List.of();
         }
 
-        List<Attendance> records = attendanceRepository
-                .findByEmployeeIdAndWorkDateBetweenOrderByWorkDateAsc(employee.getId(), start, end);
-
-        Set<LocalDate> recordedDates = records.stream()
-                .map(Attendance::getWorkDate)
+        Set<LocalDate> approvedLeaveDates = leaveRequestRepository.findByEmployeeIdOrderByFromDateDesc(employee.getId())
+                .stream()
+                .filter(l -> l.getStatus() == LeaveStatus.APPROVED)
+                .flatMap(l -> l.getFromDate().datesUntil(l.getToDate().plusDays(1)))
                 .collect(Collectors.toSet());
 
-        Set<LocalDate> markedAbsent = records.stream()
-                .filter(a -> a.getAttendanceStatus() == AttendanceStatus.ABSENT)
-                .map(Attendance::getWorkDate)
+        return start.datesUntil(end.plusDays(1))
+                .filter(rules::isWorkingDay)
                 .filter(day -> !approvedLeaveDates.contains(day))
-                .filter(day -> !holidays.contains(day))
-                .collect(Collectors.toSet());
-
-        Set<LocalDate> missing = start.datesUntil(end.plusDays(1))
-                .filter(day -> day.getDayOfWeek() != DayOfWeek.SATURDAY
-                        && day.getDayOfWeek() != DayOfWeek.SUNDAY)
-                .filter(day -> !approvedLeaveDates.contains(day))
-                .filter(day -> !holidays.contains(day))
-                .filter(day -> !recordedDates.contains(day))
-                .collect(Collectors.toSet());
-
-        return Stream.concat(markedAbsent.stream(), missing.stream())
-                .distinct()
-                .sorted()
                 .toList();
+    }
+
+    // One record per day (unique in the database), so a map is safe
+    private Map<LocalDate, AttendanceStatus> statusByDay(Employee employee, YearMonth month) {
+        return attendanceRepository
+                .findByEmployeeIdAndWorkDateBetweenOrderByWorkDateAsc(employee.getId(), month.atDay(1), month.atEndOfMonth())
+                .stream()
+                .collect(Collectors.toMap(Attendance::getWorkDate, Attendance::getAttendanceStatus));
     }
 
     private boolean isHrOrAdmin(Authentication authentication) {

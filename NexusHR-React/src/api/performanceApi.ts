@@ -1,10 +1,10 @@
-import { api, getData } from '../lib/api'
+import { api, getData, getList } from '../lib/api'
 import type { GoalInput, NewReview, Review, ScoreCard } from '../types/performance'
 import type { Goal } from '../types/selfService'
 
 // The backend checks every id: you can only see yourself, your own team, or (HR/ADMIN) everyone.
-export const getEmployeeGoals = (employeeId: number) => getData<Goal[]>(`/api/performances/goals/employee/${employeeId}`)
-export const getEmployeeReviews = (employeeId: number) => getData<Review[]>(`/api/performances/reviews/employee/${employeeId}`)
+export const getEmployeeGoals = (employeeId: number) => getList<Goal>(`/api/performances/goals/employee/${employeeId}`)
+export const getEmployeeReviews = (employeeId: number) => getList<Review>(`/api/performances/reviews/employee/${employeeId}`)
 export const getScoreCard = (employeeId: number) => getData<ScoreCard>(`/api/performances/scorecards/${employeeId}`)
 
 export const createGoal = (goal: GoalInput) => api.post('/api/performances/goals', goal)

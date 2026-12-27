@@ -4,21 +4,19 @@ import { NoProfilePanel, PageHeader, ProgressBar } from '../components/common'
 import { EngagementCard } from '../components/EngagementCard'
 import { PendingLeaveCard } from '../components/PendingLeaveCard'
 import { QueryCard } from '../components/QueryCard'
-import { displayName, useAuth } from '../context/AuthContext'
 import { isNotFound } from '../lib/api'
 import { greeting, todayText } from '../lib/greeting'
-import { useMyProfile } from '../lib/useMyProfile'
+import { useMyName, useMyProfile } from '../lib/useMyProfile'
 import type { AttendanceSummary } from '../types/team'
 
 // The manager's home page. The backend limits every answer to the manager's own team or department.
 export function ManagerDashboard() {
-  const { user } = useAuth()
   const profile = useMyProfile()
-  const firstName = profile.data?.firstName ?? displayName(user).split(' ')[0]
+  const name = useMyName()
 
   return (
     <>
-      <PageHeader title={`${greeting()}, ${firstName}`} subtitle={todayText()} />
+      <PageHeader title={greeting(name)} subtitle={todayText()} />
       {isNotFound(profile.error) ? (
         <NoProfilePanel />
       ) : (
@@ -40,7 +38,7 @@ function TeamAttendanceCard() {
     <QueryCard
       title="Team attendance today"
       query={query}
-      isEmpty={(s) => s.activeEmployee === 0}
+      isEmpty={(s) => !s.activeEmployee}
       emptyText="No active employees report to you yet."
     >
       {(s) => <AttendanceNumbers summary={s} />}
@@ -49,12 +47,12 @@ function TeamAttendanceCard() {
 }
 
 function AttendanceNumbers({ summary: s }: { summary: AttendanceSummary }) {
-  const checkedIn = s.present + s.late + s.halfDay
+  const checkedIn = (s.present ?? 0) + (s.late ?? 0) + (s.halfDay ?? 0)
   const rows = [
     { label: 'On time', value: s.present },
     { label: 'Late', value: s.late },
     { label: 'Half day', value: s.halfDay },
-    { label: 'Not checked in', value: s.notCheckedIn },
+    { label: 'Absent / not in', value: s.notCheckedIn },
   ]
   return (
     <>
@@ -67,7 +65,7 @@ function AttendanceNumbers({ summary: s }: { summary: AttendanceSummary }) {
         {rows.map((row) => (
           <div key={row.label}>
             <dt className="text-sm text-muted">{row.label}</dt>
-            <dd className="m-0 text-xl">{row.value}</dd>
+            <dd className="m-0 text-xl">{row.value ?? '—'}</dd>
           </div>
         ))}
       </dl>

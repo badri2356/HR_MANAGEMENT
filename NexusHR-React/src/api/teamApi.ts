@@ -1,4 +1,4 @@
-import { api, getData } from '../lib/api'
+import { api, getData, getList } from '../lib/api'
 import type { AttendanceSummary, EngagementResults, LeaveRequest } from '../types/team'
 
 // Calls for managers (HR and ADMIN may use them too).
@@ -6,7 +6,7 @@ import type { AttendanceSummary, EngagementResults, LeaveRequest } from '../type
 
 export const getAttendanceSummary = () => getData<AttendanceSummary>('/api/attendance/summary/today')
 
-export const getPendingLeaves = () => getData<LeaveRequest[]>('/api/leaves/pending')
+export const getPendingLeaves = () => getList<LeaveRequest>('/api/leaves/pending')
 
 export type LeaveDecision = 'approve' | 'reject'
 export const decideLeave = (id: number, decision: LeaveDecision) => api.patch(`/api/leaves/${id}/${decision}`)

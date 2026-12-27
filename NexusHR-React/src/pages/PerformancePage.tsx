@@ -29,7 +29,7 @@ export function PerformancePage() {
     queryFn: () => getEmployees(0, 100),
     enabled: mayHaveTeam && !!me,
   })
-  const team = people.data?.content.filter((e) => e.managerId === me?.id && e.employeeStatus !== 'EXITED') ?? []
+  const team = people.data?.content?.filter((e) => e.managerId === me?.id && e.employeeStatus !== 'EXITED') ?? []
 
   const [pickedId, setPickedId] = useState<number | null>(null)
   const person = team.find((e) => e.id === pickedId) ?? me
@@ -39,7 +39,7 @@ export function PerformancePage() {
       <PageHeader title="Performance" subtitle="Goals, reviews and scores" />
 
       {profile.isPending && <PerformanceSkeleton />}
-      {isNotFound(profile.error) && <NoProfilePanel />}
+      {(isNotFound(profile.error) || me === null) && <NoProfilePanel />}
       {profile.isError && !me && !isNotFound(profile.error) && (
         <LoadError message={errorMessage(profile.error)} onRetry={() => profile.refetch()} />
       )}
@@ -112,13 +112,13 @@ function useRefreshPerformance() {
 function ScoreCardCard({ personId }: { personId: number }) {
   const query = useQuery({ queryKey: ['performance', 'score', personId], queryFn: () => getScoreCard(personId) })
   return (
-    <QueryCard dark title="Score" query={query} size="">
+    <QueryCard dark title="Score" query={query} size="" emptyText="No score yet.">
       {(s) => (
         <dl className="m-0 grid grid-cols-2 gap-4">
-          <Stat label="Average progress" value={s.goalCompletion === null ? '—' : `${s.goalCompletion}%`} />
-          <Stat label="Average rating" value={s.averageRating === null ? '—' : `${s.averageRating} / 5`} />
-          <Stat label="Goals done" value={`${s.completedGoals} of ${s.totalGoals}`} />
-          <Stat label="Reviews" value={String(s.totalReviews)} />
+          <Stat label="Average progress" value={s.goalCompletion == null ? '—' : `${s.goalCompletion}%`} />
+          <Stat label="Average rating" value={s.averageRating == null ? '—' : `${s.averageRating} / 5`} />
+          <Stat label="Goals done" value={`${s.completedGoals ?? '—'} of ${s.totalGoals ?? '—'}`} />
+          <Stat label="Reviews" value={String(s.totalReviews ?? '—')} />
         </dl>
       )}
     </QueryCard>
@@ -157,7 +157,7 @@ const OPEN_STATUSES: GoalStatus[] = ['ON_TRACK', 'AT_RISK', 'BEHIND']
 function GoalRow({ goal: g }: { goal: Goal }) {
   const refresh = useRefreshPerformance()
   const [editing, setEditing] = useState(false)
-  const [progress, setProgress] = useState(g.progress)
+  const [progress, setProgress] = useState(g.progress ?? 0)
   const [status, setStatus] = useState<GoalStatus>(g.status)
 
   const mutation = useMutation({
@@ -170,7 +170,7 @@ function GoalRow({ goal: g }: { goal: Goal }) {
   })
 
   function startEditing() {
-    setProgress(g.progress)
+    setProgress(g.progress ?? 0)
     setStatus(g.status)
     mutation.reset()
     setEditing(true)
@@ -287,7 +287,7 @@ function ReviewsCard({ personId }: { personId: number }) {
             </span>
             {r.comments && <span className="text-muted wrap-anywhere">{r.comments}</span>}
             <span className="text-[13px] text-muted">
-              {new Date(r.submittedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+              {r.submittedAt && new Date(r.submittedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
             </span>
           </div>
         ))

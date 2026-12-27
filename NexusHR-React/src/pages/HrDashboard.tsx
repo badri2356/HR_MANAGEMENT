@@ -9,24 +9,22 @@ import { NotificationsCard } from '../components/NotificationsCard'
 import { PendingLeaveCard } from '../components/PendingLeaveCard'
 import { QueryCard } from '../components/QueryCard'
 import { ListSkeleton, Skeleton } from '../components/Skeleton'
-import { displayName, initials, useAuth } from '../context/AuthContext'
+import { initials } from '../context/AuthContext'
 import { errorMessage } from '../lib/api'
 import { greeting, todayText } from '../lib/greeting'
 import { rupees } from '../lib/money'
 import { monthText } from '../lib/officeTime'
-import { useMyProfile } from '../lib/useMyProfile'
+import { useMyName } from '../lib/useMyProfile'
 import { enumLabel } from '../types/employee'
 import type { AttritionRisk, PayrollRun } from '../types/admin'
 
 // The company dashboard, only for HR and ADMIN (DashboardPage decides who sees it).
 export function HrDashboard() {
-  const { user } = useAuth()
-  const profile = useMyProfile() // only for the name: an admin login may have no employee record
-  const firstName = profile.data?.firstName ?? displayName(user).split(' ')[0]
+  const name = useMyName() // an admin login may have no employee record: then this is the email
 
   return (
     <>
-      <PageHeader title={`${greeting()}, ${firstName}`} subtitle={todayText()} />
+      <PageHeader title={greeting(name)} subtitle={todayText()} />
 
       <div className="flex flex-wrap items-stretch gap-5">
         <CompanyCard />
@@ -51,21 +49,28 @@ function useAdminDashboard() {
 
 function CompanyCard() {
   return (
-    <QueryCard title="Company" query={useAdminDashboard()} size="flex-[1.5_1_520px]" skeleton={<CompanySkeleton />}>
+    <QueryCard
+      title="Company"
+      query={useAdminDashboard()}
+      size="flex-[1.5_1_520px]"
+      isEmpty={(d) => !d.headCount}
+      emptyText="No company data yet."
+      skeleton={<CompanySkeleton />}
+    >
       {({ headCount }) => {
-        const onboarding = headCount.byStatus.ONBOARDING ?? 0
+        const onboarding = headCount.byStatus?.ONBOARDING ?? 0
         return (
           <>
             <div className="flex flex-wrap items-start justify-between gap-4">
               <span className="big text-[54px]">
-                {headCount.total} {headCount.total === 1 ? 'person' : 'people'}
+                {headCount.total ?? '—'} {headCount.total === 1 ? 'person' : 'people'}
               </span>
               {onboarding > 0 && (
                 <Link to="/employees" className="pill">{onboarding} onboarding</Link>
               )}
             </div>
             <span className="text-muted">
-              {Object.entries(headCount.byDepartment).map(([name, count]) => `${name} ${count}`).join(' · ')}
+              {Object.entries(headCount.byDepartment ?? {}).map(([name, count]) => `${name} ${count}`).join(' · ')}
             </span>
             <AttendanceStrip />
             <MonthCalendar />
@@ -88,26 +93,27 @@ function AttendanceStrip() {
       </div>
     )
   }
-  if (!s) return <StripSkeleton />
+  if (s === undefined) return <StripSkeleton />
+  if (s === null) return <span className="text-muted">No attendance data yet.</span>
 
   const box = 'flex h-[54px] items-center rounded-full px-5'
   return (
     <dl className="m-0 grid grid-cols-2 gap-2 text-[15px] sm:grid-cols-4">
       <div className="flex flex-col gap-2.5">
         <dt>On time</dt>
-        <dd className={`${box} m-0 bg-acc font-medium text-[#14181D]`}>{s.present} of {s.activeEmployee}</dd>
+        <dd className={`${box} m-0 bg-acc font-medium text-[#14181D]`}>{s.present ?? '—'} of {s.activeEmployee ?? '—'}</dd>
       </div>
       <div className="flex flex-col gap-2.5">
         <dt>Late</dt>
-        <dd className={`${box} m-0 bg-dark text-dark-ink`}>{s.late}</dd>
+        <dd className={`${box} m-0 bg-dark text-dark-ink`}>{s.late ?? '—'}</dd>
       </div>
       <div className="flex flex-col gap-2.5">
         <dt>Half day</dt>
-        <dd className={`${box} m-0 border border-line bg-glass2`}>{s.halfDay}</dd>
+        <dd className={`${box} m-0 border border-line bg-glass2`}>{s.halfDay ?? '—'}</dd>
       </div>
       <div className="flex flex-col gap-2.5">
-        <dt>Not in</dt>
-        <dd className={`${box} m-0 border-[1.5px] border-ink`}>{s.notCheckedIn}</dd>
+        <dt>Absent / not in</dt>
+        <dd className={`${box} m-0 border-[1.5px] border-ink`}>{s.notCheckedIn ?? '—'}</dd>
       </div>
     </dl>
   )
@@ -144,7 +150,7 @@ function AttritionCard() {
     <QueryCard
       title="Attrition watch"
       query={useAdminDashboard()}
-      isEmpty={(d) => d.attritionSummary.topAtRisk.length === 0}
+      isEmpty={(d) => !d.attritionSummary?.topAtRisk?.length}
       emptyText="No working employees to score yet."
       skeleton={<ListSkeleton avatar />}
       action={
@@ -155,7 +161,7 @@ function AttritionCard() {
     >
       {({ attritionSummary: a }) => (
         <>
-          <span className="text-muted">{a.high} high · {a.medium} medium · {a.low} low risk</span>
+          <span className="text-muted">{a.high ?? '—'} high · {a.medium ?? '—'} medium · {a.low ?? '—'} low risk</span>
           {a.topAtRisk.map((person) => (
             <RiskRow key={person.employeeId} person={person} />
           ))}
@@ -175,10 +181,10 @@ function RiskRow({ person: p }: { person: AttritionRisk }) {
           <span className="text-sm text-muted">{p.departmentName ?? 'No department'}</span>
         </span>
         <Chip tone={p.riskLevel === 'LOW' ? 'outline' : p.riskLevel === 'HIGH' ? 'dark' : 'acc'}>
-          {enumLabel(p.riskLevel)} · {p.score}
+          {enumLabel(p.riskLevel)} · {p.score ?? '—'}
         </Chip>
       </span>
-      {p.attendanceRate === null ? (
+      {p.attendanceRate == null ? (
         <span className="text-sm text-muted">No attendance data yet</span>
       ) : (
         <span className="flex flex-col gap-1.5">

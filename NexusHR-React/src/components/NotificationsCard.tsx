@@ -43,7 +43,7 @@ export function NotificationsCard() {
                 </span>
                 <span className="text-sm text-muted wrap-anywhere">{n.message}</span>
                 <span className="text-[13px] text-muted">
-                  {new Date(n.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+                  {n.createdAt && new Date(n.createdAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
                 </span>
               </li>
             ))}

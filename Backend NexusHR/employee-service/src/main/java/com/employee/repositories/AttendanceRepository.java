@@ -49,6 +49,9 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
             LocalDate from,
             LocalDate to
     );
-    // first attendance record in the system (when tracking began)
-    Optional<Attendance> findFirstByOrderByWorkDateAsc();
+    // Days before this date with a check-in but no check-out
+    List<Attendance> findByWorkDateBeforeAndCheckOutTimeIsNullAndAttendanceStatusIn(
+            LocalDate date,
+            List<AttendanceStatus> statuses
+    );
 }

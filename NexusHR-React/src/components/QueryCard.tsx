@@ -4,24 +4,28 @@ import { errorMessage } from '../lib/api'
 import { LoadingArea, StatSkeleton } from './Skeleton'
 
 // One dashboard card fed by one API call. It handles loading, error and empty,
-// so each card only writes its own "data" part. If one call fails, the other cards still work.
-export function QueryCard<T>({ title, query, isEmpty, emptyText = 'Nothing here yet.', action, dark = false, size = 'flex-[1_1_340px]', skeleton = <StatSkeleton />, children }: {
+// so each card only writes its own "data" part. A null answer counts as empty. If one call fails, the other cards still work.
+export function QueryCard<T>({ title, query, isEmpty, emptyText = 'Nothing here yet.', whenNull, action, dark = false, size = 'flex-[1_1_340px]', skeleton = <StatSkeleton />, children }: {
   title: string
   query: UseQueryResult<T>
-  isEmpty?: (data: T) => boolean
+  isEmpty?: (data: NonNullable<T>) => boolean
   emptyText?: string
+  whenNull?: ReactNode // shown instead of emptyText when the answer is null
   action?: ReactNode
   dark?: boolean // true = use the contrasting card-dark
   size?: string // flex classes: how wide the card is in its row
   skeleton?: ReactNode // grey shapes while loading, similar to the real content
-  children: (data: T) => ReactNode
+  children: (data: NonNullable<T>) => ReactNode
 }) {
   const { data, isError, error, refetch, isFetching } = query
   const muted = dark ? 'text-dark-muted' : 'text-muted'
 
   let body: ReactNode
-  if (data !== undefined) {
-    body = isEmpty?.(data) ? <p className={`m-0 ${muted}`}>{emptyText}</p> : children(data)
+  const empty = <p className={`m-0 ${muted}`}>{emptyText}</p>
+  if (data === null) {
+    body = whenNull ?? empty
+  } else if (data !== undefined) {
+    body = isEmpty?.(data) ? empty : children(data)
   } else if (isError) {
     body = (
       <div className="flex flex-col items-start gap-3" role="alert">

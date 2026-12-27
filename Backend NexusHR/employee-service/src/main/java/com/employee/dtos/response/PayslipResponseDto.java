@@ -15,6 +15,7 @@ public class PayslipResponseDto {
     private String employeeName;
     private int workingDays;
     private int absentDays;
+    private int halfDays;
     private String month;
     private BigDecimal basic;
     private BigDecimal hra;

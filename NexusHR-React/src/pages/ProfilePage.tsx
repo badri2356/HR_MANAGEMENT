@@ -17,7 +17,7 @@ export function ProfilePage() {
       {isPending && <ProfileSkeleton />}
 
       {/* 2. Empty: a login without an employee record */}
-      {isError && isNotFound(error) && <NoProfilePanel />}
+      {(data === null || (isError && isNotFound(error))) && <NoProfilePanel />}
 
       {/* 3. Error (server down, 500...) */}
       {isError && !isNotFound(error) && (

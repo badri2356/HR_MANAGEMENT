@@ -57,7 +57,7 @@ function RiskList({ pickedId, onPick }: { pickedId?: number; onPick: (person: At
               <span className="text-sm text-muted">{p.departmentName ?? 'No department'}</span>
             </span>
             <Chip tone={p.riskLevel === 'LOW' ? 'outline' : p.riskLevel === 'HIGH' ? 'dark' : 'acc'}>
-              {enumLabel(p.riskLevel)} · {p.score}
+              {enumLabel(p.riskLevel)} · {p.score ?? '—'}
             </Chip>
           </button>
         ))
@@ -78,20 +78,21 @@ function Explanation({ person: p }: { person: AttritionRisk }) {
       title={p.employeeName}
       query={query}
       size="flex-[1.6_1_460px]"
+      emptyText="No explanation available yet."
       action={query.isFetching && <span className="text-sm text-muted" role="status">Asking the AI. This can take a minute…</span>}
     >
       {(prediction) => (
         <>
           <div className="flex flex-wrap gap-9">
-            <BigStat label="Risk score" value={String(p.score)} />
-            <BigStat label="Attendance" value={p.attendanceRate === null ? '—' : `${p.attendanceRate}%`} />
-            <BigStat label="Goal progress" value={p.goalProgress === null ? '—' : `${p.goalProgress}%`} />
+            <BigStat label="Risk score" value={String(p.score ?? '—')} />
+            <BigStat label="Attendance" value={p.attendanceRate == null ? '—' : `${p.attendanceRate}%`} />
+            <BigStat label="Goal progress" value={p.goalProgress == null ? '—' : `${p.goalProgress}%`} />
           </div>
 
           <div className="card flex flex-col gap-2.5 px-[22px] py-5">
             <span className="font-semibold">Key drivers</span>
-            {prediction.reasons.length === 0 && <span className="text-muted">No warning signs.</span>}
-            {prediction.reasons.map((reason) => (
+            {!prediction.reasons?.length && <span className="text-muted">No warning signs.</span>}
+            {prediction.reasons?.map((reason) => (
               <span key={reason} className="flex gap-3 leading-normal">
                 <span className="mt-2 h-2 w-2 flex-none rounded-full bg-ink" />
                 {reason}
@@ -125,16 +126,16 @@ function SkillGapsCard() {
           <div key={g.departmentId} className="flex flex-col gap-2.5">
             <span className="flex justify-between text-[17px]">
               <span>{g.departmentName}</span>
-              {g.requiredSkills.length > 0 && <span>{g.percentage}% covered</span>}
+              {g.requiredSkills?.length > 0 && <span>{g.percentage ?? '—'}% covered</span>}
             </span>
-            {g.requiredSkills.length === 0 ? (
+            {!g.requiredSkills?.length ? (
               <span className="text-sm text-muted">No required skills are set for this department.</span>
             ) : (
               <>
                 <ProgressBar value={g.percentage} />
                 <span className="flex flex-wrap gap-2">
-                  {g.missingSkills.map((s) => <Chip key={s} tone="dark">Missing: {s}</Chip>)}
-                  {g.singlePersonSkills.map((s) => <Chip key={s} tone="outline">Only one: {s}</Chip>)}
+                  {g.missingSkills?.map((s) => <Chip key={s} tone="dark">Missing: {s}</Chip>)}
+                  {g.singlePersonSkills?.map((s) => <Chip key={s} tone="outline">Only one: {s}</Chip>)}
                 </span>
               </>
             )}
