@@ -1,4 +1,4 @@
-import { api, getData, getList, isNotFound } from '../lib/api'
+import { api, downloadFile, getData, getList, isNotFound } from '../lib/api'
 import type { Attendance, Goal, LeaveBalance, MyLeave, NewLeave, Notification, Payslip, PulseAnswer } from '../types/selfService'
 
 // Calls an employee makes about THEMSELVES. None of them sends an employee id:
@@ -16,6 +16,9 @@ export const cancelLeave = (id: number) => api.patch(`/api/leaves/${id}/cancel`)
 
 // Newest first, only months that are already PAID
 export const getMyPayslips = () => getList<Payslip>('/api/payroll/payslips/me')
+// Also used on the Payroll page: HR and ADMIN may download anyone's payslip
+export const downloadPayslip = (payslip: Pick<Payslip, 'id' | 'month'>) =>
+  downloadFile(`/api/payroll/payslips/${payslip.id}/pdf`, `Payslip-${payslip.month}.pdf`)
 
 export const getMyGoals = () => getList<Goal>('/api/performances/goals/me')
 

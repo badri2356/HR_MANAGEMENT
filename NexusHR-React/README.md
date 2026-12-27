@@ -60,6 +60,7 @@ Vite forwards every `/api/...` call to `http://localhost:8080` (see `vite.config
 | `PATCH /api/leaves/{id}/approve`, `PATCH /api/leaves/{id}/reject` | Admin, HR, Manager | Decide a request (never your own) |
 | **Payroll** | | |
 | `GET /api/payroll/payslips/me` | Everyone | My payslips |
+| `GET /api/payroll/payslips/{id}/pdf` | Everyone (your own, paid months); Admin, HR (anyone's) | Download a payslip as PDF |
 | `GET /api/payroll/runs`, `GET /api/payroll/runs/{id}` | Admin, HR | List of runs, payslips of one run |
 | `POST /api/payroll/runs?month=` | Admin, HR | Create a draft |
 | `DELETE /api/payroll/runs/{id}` | Admin, HR | Delete a draft |

@@ -1,6 +1,12 @@
+import { useQuery } from '@tanstack/react-query'
+import { getMyPayslips } from '../api/selfServiceApi'
 import { Avatar, Chip, NoProfilePanel, PageHeader } from '../components/common'
-import { ProfileSkeleton } from '../components/Skeleton'
+import { PayslipDownload } from '../components/PayslipDownload'
+import { QueryCard } from '../components/QueryCard'
+import { ListSkeleton, ProfileSkeleton } from '../components/Skeleton'
 import { errorMessage, isNotFound } from '../lib/api'
+import { rupees } from '../lib/money'
+import { monthText } from '../lib/officeTime'
 import { useMyProfile } from '../lib/useMyProfile'
 import { employeeInitials, enumLabel, formatDate, fullName, statusLabel, type Employee } from '../types/employee'
 
@@ -85,7 +91,33 @@ function ProfileDetails({ employee: e }: { employee: Employee }) {
           </ul>
         )}
       </section>
+
+      <MyPayslipsCard />
     </>
+  )
+}
+
+// All my paid months, newest first, each with a PDF download
+function MyPayslipsCard() {
+  const query = useQuery({ queryKey: ['payslips', 'me'], queryFn: getMyPayslips })
+  return (
+    <QueryCard title="My payslips" query={query} size="" isEmpty={(p) => p.length === 0} emptyText="Your first payslip appears here after payroll is paid." skeleton={<ListSkeleton />}>
+      {(payslips) => (
+        <ul className="m-0 flex list-none flex-col gap-3 p-0">
+          {payslips.map((p) => (
+            <li key={p.id} className="card flex flex-wrap items-center justify-between gap-3 p-[18px]">
+              <span className="flex flex-col gap-1">
+                <span className="text-lg">{monthText(p.month)}</span>
+                <span className="text-sm text-muted">
+                  Net pay {rupees(p.netPay)} · gross {rupees(p.grossPay)} · deductions {rupees(p.totalDeduction)}
+                </span>
+              </span>
+              <PayslipDownload payslip={p} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </QueryCard>
   )
 }
 

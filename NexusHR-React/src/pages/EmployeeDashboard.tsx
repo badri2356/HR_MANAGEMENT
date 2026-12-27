@@ -3,9 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getMyGoals, getMyPayslips, getMyPulse, submitPulse } from '../api/selfServiceApi'
 import { AttendanceCard } from '../components/AttendanceCard'
 import { Chip, NoProfilePanel, PageHeader, ProgressBar, VerticalBar } from '../components/common'
-import { Icon } from '../components/Icon'
 import { LeaveBalanceCard } from '../components/LeaveBalanceCard'
 import { NotificationsCard } from '../components/NotificationsCard'
+import { PayslipDownload } from '../components/PayslipDownload'
 import { QueryCard } from '../components/QueryCard'
 import { ListSkeleton } from '../components/Skeleton'
 import { errorMessage, isNotFound } from '../lib/api'
@@ -62,10 +62,7 @@ function PayslipCard() {
             <span className="text-sm text-dark-muted">
               Gross {rupees(latest.grossPay)} · Deductions {rupees(latest.totalDeduction)}
             </span>
-            {/* The backend has no payslip download endpoint yet */}
-            <button type="button" className="pill pill-acc mt-auto" disabled>
-              <Icon name="download" size={18} /> Download coming soon
-            </button>
+            <PayslipDownload payslip={latest} dark />
           </>
         )
       }}

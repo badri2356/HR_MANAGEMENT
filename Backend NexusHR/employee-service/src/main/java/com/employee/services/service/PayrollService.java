@@ -2,6 +2,7 @@ package com.employee.services.service;
 
 import com.employee.dtos.request.SalaryStructureRequestDto;
 import com.employee.dtos.response.PayrollRunResponseDto;
+import com.employee.dtos.response.PayslipPdf;                       // NEW
 import com.employee.dtos.response.PayslipResponseDto;
 import com.employee.dtos.response.SalaryStructureResponseDto;
 import org.springframework.security.core.Authentication;
@@ -15,7 +16,7 @@ public interface PayrollService {
     SalaryStructureResponseDto setSalary(Long employeeId, SalaryStructureRequestDto request);
 
     //Fetches one employees salary structure
-SalaryStructureResponseDto getSalary(Long employeeId, Authentication authentication);
+    SalaryStructureResponseDto getSalary(Long employeeId, Authentication authentication);
 
     //Creates a payroll run for a selected month
     PayrollRunResponseDto createRun(YearMonth month);
@@ -37,5 +38,8 @@ SalaryStructureResponseDto getSalary(Long employeeId, Authentication authenticat
 
     //Returns he logged in employee's payslips
     List<PayslipResponseDto> myPayslips(String email);
+
+    // NEW: PDF of one payslip. Employee: only their own and only from PAID runs. HR/ADMIN: any payslip.
+    PayslipPdf downloadPayslipPdf(Long payslipId, Authentication authentication);
 
 }

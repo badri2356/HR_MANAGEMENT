@@ -6,6 +6,7 @@ import {
 import { getEmployees } from '../api/employeeApi'
 import { Chip, PageHeader } from '../components/common'
 import { ConfirmButton } from '../components/ConfirmButton'
+import { PayslipDownload } from '../components/PayslipDownload'
 import { QueryCard } from '../components/QueryCard'
 import { SelectField } from '../components/SelectField'
 import { BarsSkeleton, FormSkeleton, ListSkeleton, LoadingArea } from '../components/Skeleton'
@@ -99,27 +100,31 @@ function RunRow({ run }: { run: PayrollRun }) {
         )}
       </span>
       {mutation.error && <p className="m-0 text-danger" role="alert">{errorMessage(mutation.error)}</p>}
-      {open && <Payslips runId={run.id} />}
+      {open && <Payslips run={run} />}
     </div>
   )
 }
 
-function Payslips({ runId }: { runId: number }) {
-  const { data, isError, error, refetch } = useQuery({ queryKey: ['payroll', 'run', runId], queryFn: () => getPayrollRun(runId) })
+function Payslips({ run }: { run: PayrollRun }) {
+  const { data, isError, error, refetch } = useQuery({ queryKey: ['payroll', 'run', run.id], queryFn: () => getPayrollRun(run.id) })
   if (data !== undefined) {
     const payslips = data?.payslips ?? []
     if (payslips.length === 0) return <span className="text-sm text-muted">No payslips in this run.</span>
     return (
       <ul className="m-0 flex list-none flex-col p-0">
         {payslips.map((p) => (
-          <li key={p.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-track py-3">
+          <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-track py-3">
             <span className="flex flex-col">
               <span>{p.employeeName}</span>
               <span className="text-sm text-muted">{p.absentDays} of {p.workingDays} days absent{p.halfDays > 0 && ` · ${p.halfDays} half ${p.halfDays === 1 ? 'day' : 'days'}`}</span>
             </span>
-            <span className="flex flex-col items-end">
-              <span>{rupees(p.netPay)}</span>
-              <span className="text-sm text-muted">{rupees(p.grossPay)} − {rupees(p.totalDeduction)}</span>
+            <span className="flex flex-wrap items-center gap-4">
+              <span className="flex flex-col items-end">
+                <span>{rupees(p.netPay)}</span>
+                <span className="text-sm text-muted">{rupees(p.grossPay)} − {rupees(p.totalDeduction)}</span>
+              </span>
+              {/* No PDF for a draft: it can still change, and the PDF doesn't say "draft" */}
+              {run.status !== 'DRAFT' && <PayslipDownload payslip={{ id: p.id, month: run.month }} employeeName={p.employeeName} />}
             </span>
           </li>
         ))}

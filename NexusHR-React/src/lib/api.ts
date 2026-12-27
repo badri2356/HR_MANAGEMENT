@@ -45,6 +45,34 @@ export async function getList<T>(url: string, params?: Record<string, string | n
   return (await getData<T[]>(url, params)) ?? []
 }
 
+// Downloads a file (e.g. a PDF) and lets the browser save it. A plain <a href> can't do this,
+// because the request needs our Authorization header.
+export async function downloadFile(url: string, fallbackName: string) {
+  try {
+    const res = await api.get<Blob>(url, { responseType: 'blob' })
+    // The backend sends the name like this: attachment; filename="Payslip-....pdf"
+    const header = String(res.headers['content-disposition'] ?? '')
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(res.data)
+    link.download = /filename="?([^";]+)"?/.exec(header)?.[1] ?? fallbackName
+    document.body.append(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000) // free the memory after the download has started
+  } catch (error) {
+    // We asked for a file, so an error answer is a Blob too. Turn it back into JSON for errorMessage().
+    if (axios.isAxiosError(error) && error.response?.data instanceof Blob) {
+      const text = await error.response.data.text()
+      try {
+        error.response.data = JSON.parse(text)
+      } catch {
+        // not JSON: errorMessage() shows its general text
+      }
+    }
+    throw error
+  }
+}
+
 // True when the backend answered 404, e.g. "No employee profile found".
 // Some screens show this as "nothing here yet" instead of an error.
 export function isNotFound(error: unknown) {

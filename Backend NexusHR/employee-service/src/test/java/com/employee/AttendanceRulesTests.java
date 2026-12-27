@@ -126,8 +126,7 @@ class AttendanceRulesTests {
         when(salaries.findByEmployeeIdIn(any())).thenReturn(List.of(salary));
         when(employees.findByStatusIn(any())).thenReturn(List.of(employee));
         when(runs.save(any())).thenAnswer(call -> call.getArgument(0));
-        PayrollServiceImpl payroll = new PayrollServiceImpl(salaries, mock(), employees, attendance, service, runs, mock(), rules);
-
+        PayrollServiceImpl payroll = new PayrollServiceImpl(salaries, mock(), employees, attendance, service, runs, mock(), rules, mock());
         PayslipResponseDto payslip = payroll.createRun(NOVEMBER).getPayslips().getFirst();
 
         assertThat(payslip.getWorkingDays()).isEqualTo(19);

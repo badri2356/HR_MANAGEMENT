@@ -2,11 +2,11 @@ package com.employee.controllers;
 
 import com.employee.dtos.request.SalaryStructureRequestDto;
 import com.employee.dtos.response.ApiResponse;
+import com.employee.dtos.response.PayslipPdf;
 import com.employee.messages.SuccessMessages;
 import com.employee.services.service.PayrollService;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -103,5 +103,20 @@ public class PayrollController {
         return ResponseEntity
                 .status(HttpStatus.OK)
                 .body(new ApiResponse<>(Boolean.FALSE, payrollService.myPayslips(email), SuccessMessages.DATA_FETCHED_SUCCESSFULLY));
+    }
+
+    // Download one payslip as a PDF. Security (own payslip / HR / ADMIN) is checked in the service.
+    @GetMapping("/payslips/{payslipId}/pdf")
+    public ResponseEntity<byte[]> downloadPayslipPdf(@PathVariable Long payslipId,
+                                                     Authentication authentication) {
+        PayslipPdf pdf = payrollService.downloadPayslipPdf(payslipId, authentication);
+
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)                       // "this is a PDF"
+                .header(HttpHeaders.CONTENT_DISPOSITION,                      // "download it with this name"
+                        ContentDisposition.attachment().filename(pdf.fileName()).build().toString())
+                .cacheControl(CacheControl.noStore())                         // salary data: browsers must not cache it
+                .contentLength(pdf.content().length)
+                .body(pdf.content());
     }
 }

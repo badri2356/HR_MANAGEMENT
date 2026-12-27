@@ -2,6 +2,14 @@
 
 Newest first. Add an entry after every backend change: what, file, why.
 
+## 27 Dec 2026: payslip PDF compile fix (not committed yet)
+
+| Service | Change | Files | Why |
+|---|---|---|---|
+| employee | Record field `pdfContent` renamed to `content` | `PayslipPdf` | The controller calls `pdf.content()`, so the code did not compile |
+
+The rest of the payslip PDF download (`GET .../payslips/{payslipId}/pdf`) was made by the user.
+
 ## 27 Dec 2026: leave rules (not committed yet)
 
 | Service | Change | Files | Why |

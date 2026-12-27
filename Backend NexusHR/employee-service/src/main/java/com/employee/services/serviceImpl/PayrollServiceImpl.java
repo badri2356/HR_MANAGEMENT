@@ -10,6 +10,7 @@ import com.employee.domain.enums.NotificationType;
 import com.employee.domain.enums.PayrollStatus;
 import com.employee.dtos.request.SalaryStructureRequestDto;
 import com.employee.dtos.response.PayrollRunResponseDto;
+import com.employee.dtos.response.PayslipPdf;                                   // NEW
 import com.employee.dtos.response.PayslipResponseDto;
 import com.employee.dtos.response.SalaryStructureResponseDto;
 import com.employee.events.NotificationEvent;
@@ -18,6 +19,7 @@ import com.employee.exceptions.ResourceNotFoundException;
 import com.employee.repositories.*;
 import com.employee.services.service.AttendanceService;
 import com.employee.services.service.PayrollService;
+import com.employee.services.service.PayslipPdfService;                         // NEW
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
@@ -52,6 +54,7 @@ public class PayrollServiceImpl implements PayrollService {
     private final PayrollRunRepository payrollRunRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final AttendanceProperties rules;
+    private final PayslipPdfService payslipPdfService;                          // NEW
 
     public PayrollServiceImpl(SalaryStructureRepository salaryStructureRepository,
                               PayslipRepository payslipRepository,
@@ -59,7 +62,8 @@ public class PayrollServiceImpl implements PayrollService {
                               AttendanceRepository attendanceRepository,
                               AttendanceService attendanceService,
                               PayrollRunRepository payrollRunRepository, ApplicationEventPublisher eventPublisher,
-                              AttendanceProperties rules) {
+                              AttendanceProperties rules,
+                              PayslipPdfService payslipPdfService) {            // NEW parameter
         this.salaryStructureRepository = salaryStructureRepository;
         this.payslipRepository = payslipRepository;
         this.employeeRepository = employeeRepository;
@@ -67,6 +71,7 @@ public class PayrollServiceImpl implements PayrollService {
         this.payrollRunRepository = payrollRunRepository;
         this.eventPublisher = eventPublisher;
         this.rules = rules;
+        this.payslipPdfService = payslipPdfService;                             // NEW
     }
 
     @Override
@@ -354,6 +359,43 @@ public class PayrollServiceImpl implements PayrollService {
                         .reversed())                                                     // newest first
                 .map(this::toPayslipResponse)
                 .toList();
+    }
+
+    // NEW: one payslip as a PDF file
+    @Override
+    @Transactional(readOnly = true)   // only reads; also keeps the DB session open for lazy employee/department
+    public PayslipPdf downloadPayslipPdf(Long payslipId, Authentication authentication) {
+
+        // 1. Find the payslip
+        Payslip payslip = payslipRepository.findById(payslipId)
+                .orElseThrow(() -> new ResourceNotFoundException("Payslip not found with id " + payslipId));
+
+        // 2. Who is asking?
+        boolean isOwner = payslip.getEmployee().getEmail().equalsIgnoreCase(authentication.getName());
+        boolean hrOrAdmin = isHrOrAdmin(authentication);
+
+        // 3. Security: an employee may only download their OWN payslip
+        if (!isOwner && !hrOrAdmin) {
+            throw new AccessDeniedException("You can only download your own payslip");
+        }
+
+        // 4. An employee only sees PAID months (same rule as myPayslips).
+        //    We say "not found" instead of "not paid yet" so we don't reveal that a draft exists.
+        if (!hrOrAdmin && payslip.getPayrollRun().getStatus() != PayrollStatus.PAID) {
+            throw new ResourceNotFoundException("Payslip not found with id " + payslipId);
+        }
+
+        // 5. Build the PDF and a clean file name, e.g. "Payslip-Rohit-Sharma-2026-11.pdf"
+        byte[] pdf = payslipPdfService.createPdf(payslip);
+        return new PayslipPdf(fileName(payslip), pdf);
+    }
+
+    // NEW: letters, numbers and dashes only, so the name is safe in every browser and OS
+    private String fileName(Payslip payslip) {
+        Employee employee = payslip.getEmployee();
+        String name = (employee.getFirstName() + "-" + employee.getLastName()).replaceAll("[^A-Za-z0-9-]", "");
+        YearMonth month = YearMonth.of(payslip.getPayrollRun().getYear(), payslip.getPayrollRun().getMonth());
+        return "Payslip-" + name + "-" + month + ".pdf";     // YearMonth prints as 2026-11
     }
 
     private static BigDecimal money(BigDecimal value) {
