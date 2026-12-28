@@ -11,6 +11,7 @@ import { PerformancePage } from './pages/PerformancePage'
 import { PayrollPage } from './pages/PayrollPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { InsightsPage } from './pages/InsightsPage'
+import { NotificationsPage } from './pages/NotificationsPage'
 
 // The "map" of the app: which URL shows which page.
 export default function App() {
@@ -23,6 +24,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/employees" element={<RoleRoute allow={PAGE_ROLES.employees}><EmployeesPage /></RoleRoute>} />
           <Route path="/attendance" element={<AttendanceLeavePage />} />
           <Route path="/payroll" element={<RoleRoute allow={PAGE_ROLES.payroll}><PayrollPage /></RoleRoute>} />

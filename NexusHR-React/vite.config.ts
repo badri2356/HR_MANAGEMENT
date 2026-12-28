@@ -12,6 +12,8 @@ export default defineConfig({
     // so we don't get CORS errors while developing.
     proxy: {
       '/api': 'http://localhost:8080',
+      // Live notifications: a WebSocket, so the proxy needs ws: true
+      '/ws': { target: 'http://localhost:8080', ws: true },
     },
   },
 })

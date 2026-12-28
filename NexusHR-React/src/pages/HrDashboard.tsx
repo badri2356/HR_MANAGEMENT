@@ -5,7 +5,6 @@ import { getAttendanceSummary } from '../api/teamApi'
 import { Avatar, Chip, PageHeader, ProgressBar } from '../components/common'
 import { EngagementCard } from '../components/EngagementCard'
 import { Icon } from '../components/Icon'
-import { NotificationsCard } from '../components/NotificationsCard'
 import { PendingLeaveCard } from '../components/PendingLeaveCard'
 import { QueryCard } from '../components/QueryCard'
 import { ListSkeleton, Skeleton } from '../components/Skeleton'
@@ -34,7 +33,6 @@ export function HrDashboard() {
         <PayrollCard />
         <EngagementCard scope="company" />
         <PendingLeaveCard />
-        <NotificationsCard />
       </div>
     </>
   )

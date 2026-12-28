@@ -1,9 +1,13 @@
 // The backend counts days in India time, so we do the same,
 // even if this computer is set to another time zone.
 
-// "2026-12-26"
+// The day in India for a moment in time, e.g. "2026-12-26"
+export function officeDay(date: Date) {
+  return date.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+}
+
 export function officeToday() {
-  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+  return officeDay(new Date())
 }
 
 // "2026-12"

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useTheme } from '../context/ThemeContext'
 import { Icon } from './Icon'
+import { NotificationBell } from './NotificationBell'
 
 // Small building blocks used on many pages.
 
@@ -41,16 +42,18 @@ export function Avatar({ text, size = 46, accent = false }: { text: string; size
   )
 }
 
-// Page title + subtitle on the left, buttons on the right
+// Page title + subtitle on the left, buttons on the right.
+// "relative": the bell's dropdown is placed under this header.
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-center justify-between gap-4">
+    <header className="relative flex flex-wrap items-center justify-between gap-4">
       <div className="flex flex-col gap-2.5">
         <h1 className="big m-0 text-[44px] md:text-[48px]">{title}</h1>
         {subtitle && <p className="m-0 text-base text-muted">{subtitle}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2.5">
         {actions}
+        <NotificationBell />
         <ThemeToggle />
       </div>
     </header>

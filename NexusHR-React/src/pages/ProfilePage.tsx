@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+import { useLocation } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { getMyPayslips } from '../api/selfServiceApi'
 import { Avatar, Chip, NoProfilePanel, PageHeader } from '../components/common'
@@ -100,24 +102,35 @@ function ProfileDetails({ employee: e }: { employee: Employee }) {
 // All my paid months, newest first, each with a PDF download
 function MyPayslipsCard() {
   const query = useQuery({ queryKey: ['payslips', 'me'], queryFn: getMyPayslips })
+  const box = useRef<HTMLDivElement>(null)
+  const { hash, key } = useLocation() // key changes on every click, so a second click scrolls again
+
+  // Opened from the "Payslip ready" notification (/profile#payslips): scroll here.
+  // Again when loading ends, because the card is taller then.
+  useEffect(() => {
+    if (hash === '#payslips') box.current?.scrollIntoView()
+  }, [hash, key, query.isPending])
+
   return (
-    <QueryCard title="My payslips" query={query} size="" isEmpty={(p) => p.length === 0} emptyText="Your first payslip appears here after payroll is paid." skeleton={<ListSkeleton />}>
-      {(payslips) => (
-        <ul className="m-0 flex list-none flex-col gap-3 p-0">
-          {payslips.map((p) => (
-            <li key={p.id} className="card flex flex-wrap items-center justify-between gap-3 p-[18px]">
-              <span className="flex flex-col gap-1">
-                <span className="text-lg">{monthText(p.month)}</span>
-                <span className="text-sm text-muted">
-                  Net pay {rupees(p.netPay)} · gross {rupees(p.grossPay)} · deductions {rupees(p.totalDeduction)}
+    <div ref={box} id="payslips" className="scroll-mt-4">
+      <QueryCard title="My payslips" query={query} size="" isEmpty={(p) => p.length === 0} emptyText="Your first payslip appears here after payroll is paid." skeleton={<ListSkeleton />}>
+        {(payslips) => (
+          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+            {payslips.map((p) => (
+              <li key={p.id} className="card flex flex-wrap items-center justify-between gap-3 p-[18px]">
+                <span className="flex flex-col gap-1">
+                  <span className="text-lg">{monthText(p.month)}</span>
+                  <span className="text-sm text-muted">
+                    Net pay {rupees(p.netPay)} · gross {rupees(p.grossPay)} · deductions {rupees(p.totalDeduction)}
+                  </span>
                 </span>
-              </span>
-              <PayslipDownload payslip={p} />
-            </li>
-          ))}
-        </ul>
-      )}
-    </QueryCard>
+                <PayslipDownload payslip={p} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </QueryCard>
+    </div>
   )
 }
 

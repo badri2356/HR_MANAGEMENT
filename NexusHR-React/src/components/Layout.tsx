@@ -5,6 +5,7 @@ import { useMyName } from '../lib/useMyProfile'
 import { Icon, type IconName } from './Icon'
 import { Avatar, Logo } from './common'
 import { ErrorBoundary } from './ErrorBoundary'
+import { LiveNotifications } from './LiveNotifications'
 import { Skeleton } from './Skeleton'
 
 // The frame around every logged-in page: glass sidebar on the left, page content on the right.
@@ -71,6 +72,8 @@ export function Layout() {
           <Outlet />
         </ErrorBoundary>
       </main>
+
+      <LiveNotifications />
     </div>
   )
 }

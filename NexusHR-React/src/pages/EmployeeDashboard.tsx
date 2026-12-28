@@ -4,10 +4,10 @@ import { getMyGoals, getMyPayslips, getMyPulse, submitPulse } from '../api/selfS
 import { AttendanceCard } from '../components/AttendanceCard'
 import { Chip, NoProfilePanel, PageHeader, ProgressBar, VerticalBar } from '../components/common'
 import { LeaveBalanceCard } from '../components/LeaveBalanceCard'
-import { NotificationsCard } from '../components/NotificationsCard'
 import { PayslipDownload } from '../components/PayslipDownload'
 import { QueryCard } from '../components/QueryCard'
 import { ListSkeleton } from '../components/Skeleton'
+import { UpcomingCard } from '../components/UpcomingCard'
 import { errorMessage, isNotFound } from '../lib/api'
 import { greeting, todayText } from '../lib/greeting'
 import { rupees } from '../lib/money'
@@ -36,7 +36,7 @@ export function EmployeeDashboard() {
           <div className="flex flex-wrap items-stretch gap-5">
             <GoalsCard />
             <PulseCard />
-            <NotificationsCard />
+            <UpcomingCard />
           </div>
         </>
       )}

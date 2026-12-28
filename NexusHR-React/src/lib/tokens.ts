@@ -10,12 +10,25 @@ const REFRESH_KEY = 'nexushr-refresh-token'
 
 let accessToken: string | null = null
 
+// Who wants to know when the access token changes (the live notification connection)
+const listeners = new Set<(token: string | null) => void>()
+
+// Returns a function that stops listening
+export function onAccessTokenChange(listener: (token: string | null) => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
 export function getAccessToken() {
   return accessToken
 }
 
 export function setAccessToken(token: string | null) {
+  if (token === accessToken) return
   accessToken = token
+  listeners.forEach((listener) => listener(token))
 }
 
 export function getRefreshToken() {

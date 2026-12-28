@@ -13,7 +13,7 @@ npm install      # first time only, downloads packages into node_modules
 npm run dev      # opens on http://localhost:5173
 ```
 
-Vite forwards every `/api/...` call to `http://localhost:8080` (see `vite.config.ts`), so you don't get CORS errors in development.
+Vite forwards every `/api/...` call and the `/ws` WebSocket to `http://localhost:8080` (see `vite.config.ts`), so you don't get CORS errors in development.
 
 ## Folder map
 
@@ -30,7 +30,7 @@ Vite forwards every `/api/...` call to `http://localhost:8080` (see `vite.config
 | `src/components/RoleRoute.tsx` | Wraps a page that only some roles can open. Wrong role → sent to `/dashboard`, still logged in |
 | `src/components/ShowFor.tsx` | Shows its children (e.g. a button) only for the given roles, otherwise nothing |
 | `src/components/` | Sidebar layout, icons, small shared pieces |
-| `src/pages/` | Login, Dashboard (`DashboardPage` picks the HR, Manager or Employee version by role), My profile, Employees, Attendance & leave, Payroll, Performance, AI insights |
+| `src/pages/` | Login, Dashboard (`DashboardPage` picks the HR, Manager or Employee version by role), My profile, Employees, Attendance & leave, Payroll, Performance, AI insights, Notifications |
 
 ## Backend endpoints used so far
 
@@ -74,7 +74,8 @@ Vite forwards every `/api/...` call to `http://localhost:8080` (see `vite.config
 | **Engagement and notifications** | | |
 | `GET /api/engagement/me?month=`, `POST /api/engagement/responses` | Everyone | Monthly pulse check |
 | `GET /api/engagement/results?month=` | Admin, HR, Manager | Engagement scores |
-| `GET /api/notifications/me`, `PATCH /api/notifications/read-all` | Everyone | Notifications card |
+| `GET /api/notifications/me`, `PATCH /api/notifications/read-all` | Everyone | Bell and Notifications page (one shared list). Opening one of them marks all as read |
+| WebSocket `/ws`, channel `/user/queue/notifications` | Everyone | New notifications arrive live |
 | **Dashboard and AI insights** | | |
 | `GET /api/dashboard/admin` | Admin, HR | Headcount and attrition watch |
 | `GET /api/insights/attrition`, `GET /api/insights/skill-gaps` | Admin, HR | Risk scores and missing skills |
@@ -87,3 +88,4 @@ npm run build    # output goes to dist/
 ```
 
 Set `VITE_API_URL` in a `.env` file (see `.env.example`) to your deployed gateway URL.
+The live notifications always connect to `/ws` on the same host as the website, so the web server must forward `/ws` to the gateway.

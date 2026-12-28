@@ -2,7 +2,7 @@
 
 Newest first. Add an entry after every backend change: what, file, why.
 
-## 27 Dec 2026: payslip PDF compile fix (not committed yet)
+## 27 Dec 2026: payslip PDF compile fix (committed in `e426685`)
 
 | Service | Change | Files | Why |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Newest first. Add an entry after every backend change: what, file, why.
 
 The rest of the payslip PDF download (`GET .../payslips/{payslipId}/pdf`) was made by the user.
 
-## 27 Dec 2026: leave rules (not committed yet)
+## 27 Dec 2026: leave rules (committed in `a931ca4`)
 
 | Service | Change | Files | Why |
 |---|---|---|---|
@@ -21,7 +21,7 @@ The rest of the payslip PDF download (`GET .../payslips/{payslipId}/pdf`) was ma
 Already there before: nobody can approve or reject their own leave, and a manager only their team's.
 Old requests keep their saved number of days.
 
-## 26 Dec 2026: attendance rules (not committed yet)
+## 26 Dec 2026: attendance rules (committed in `a931ca4`)
 
 | Service | Change | Files | Why |
 |---|---|---|---|
