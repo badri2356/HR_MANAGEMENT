@@ -1,8 +1,10 @@
 package com.employee.services.serviceImpl;
 
+import com.employee.audit.Audited;
 import com.employee.config.AttendanceProperties;
 import com.employee.domain.entity.Employee;
 import com.employee.domain.entity.LeaveRequest;
+import com.employee.domain.enums.AuditAction;
 import com.employee.domain.enums.EmployeeStatus;
 import com.employee.domain.enums.LeaveStatus;
 import com.employee.domain.enums.LeaveType;
@@ -181,12 +183,16 @@ public class LeaveRequestServiceImpl implements LeaveService {
     @Override
     @CacheEvict(value = {"dashboard", "attrition"}, allEntries = true)
     @Transactional
+    @Audited(action = AuditAction.LEAVE_APPROVED, entityId = "#leaveId",
+            details = "#{#result.employeeName}: #{#result.type} leave, #{#result.fromDate} to #{#result.toDate}")
     public LeaveResponseDto approved(Long leaveId, Authentication authentication) {
         return decide(leaveId, authentication, LeaveStatus.APPROVED);
     }
 
     @Override
     @Transactional
+    @Audited(action = AuditAction.LEAVE_REJECTED, entityId = "#leaveId",
+            details = "#{#result.employeeName}: #{#result.type} leave, #{#result.fromDate} to #{#result.toDate}")
     public LeaveResponseDto reject(Long leaveId, Authentication authentication) {
         return decide(leaveId, authentication, LeaveStatus.REJECTED);
     }

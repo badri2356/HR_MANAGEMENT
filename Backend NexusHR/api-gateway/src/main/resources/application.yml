@@ -5,6 +5,14 @@ spring:
   application:
     name: API-GATEWAY
 
+  # Counters of the rate limiter. If Redis is down, requests are allowed (the app keeps working)
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 1s                                 # don't let requests wait long for Redis
+      connect-timeout: 1s
+
   cloud:
     gateway:
       server:
@@ -25,17 +33,57 @@ spring:
                 allow-credentials: false                                     # JWT goes in a header, no cookies
                 max-age: 3600                                                # browser caches the preflight 1 hour
 
+          # Over the limit: throw, so TooManyRequestsFilter can write a JSON message (the default body is empty)
+          filter:
+            request-rate-limiter:
+              throw-on-limit: true
+
           # Safety net: if a service ever adds CORS headers too, keep only one copy
           default-filters:
             - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials, RETAIN_FIRST
 
           # The Authorization header is passed on unchanged; each service still checks the JWT itself
+          #
+          # Rate limits (token bucket, per IP address and route). A request costs "requestedTokens",
+          # the bucket holds "burstCapacity" and gets "replenishRate" tokens per second.
+          # One office often shares one IP address, so these numbers are for all its people together.
           routes:
+            # Strict, against password guessing: 10 tries at once, then 1 every 6 seconds (10 per minute).
+            # These two routes must stay above auth-service: the first match wins
+            - id: auth-login
+              uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/auth/login
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 1
+                    redis-rate-limiter.burstCapacity: 60
+                    redis-rate-limiter.requestedTokens: 6
+
+            # Stricter, every request sends an email: 3 at once, then 1 per minute
+            - id: auth-forgot-password
+              uri: ${AUTH_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/auth/forgot-password
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 1
+                    redis-rate-limiter.burstCapacity: 180
+                    redis-rate-limiter.requestedTokens: 60
+
             # Login, register, tokens, password reset, /me
             - id: auth-service
               uri: ${AUTH_SERVICE_URL:http://localhost:8081}
               predicates:
                 - Path=/api/auth/**
+              filters:
+                - &normal-limit                    # 50 requests per second, short peaks of 100
+                  name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 50
+                    redis-rate-limiter.burstCapacity: 100
 
             # Admin screens. /api/admin/users/provision is left out on purpose:
             # only employee-service calls it, directly through OpenFeign
@@ -43,17 +91,23 @@ spring:
               uri: ${AUTH_SERVICE_URL:http://localhost:8081}
               predicates:
                 - Path=/api/admin/roles, /api/admin/users, /api/admin/users/{id}/roles, /api/admin/users/{id}/status, /api/admin/users/{id}/resend-invitation
+              filters:
+                - *normal-limit
 
             - id: employee-service
               uri: ${EMPLOYEE_SERVICE_URL:http://localhost:8082}
               predicates:
-                - Path=/api/employees/**, /api/documents/**, /api/departments/**, /api/attendance/**, /api/leaves/**, /api/payroll/**, /api/performances/**, /api/engagement/**, /api/insights/**, /api/dashboard/**, /api/notifications/**
+                - Path=/api/employees/**, /api/documents/**, /api/departments/**, /api/attendance/**, /api/leaves/**, /api/payroll/**, /api/performances/**, /api/engagement/**, /api/insights/**, /api/dashboard/**, /api/notifications/**, /api/audit-logs/**
+              filters:
+                - *normal-limit
 
             # Real-time notifications (STOMP over WebSocket). An http:// uri is switched to ws:// automatically
             - id: employee-service-websocket
               uri: ${EMPLOYEE_SERVICE_URL:http://localhost:8082}
               predicates:
                 - Path=/ws
+              filters:
+                - *normal-limit
 
 management:
   endpoints:

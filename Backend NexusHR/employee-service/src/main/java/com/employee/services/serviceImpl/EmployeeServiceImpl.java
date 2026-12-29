@@ -1,8 +1,10 @@
 package com.employee.services.serviceImpl;
 
+import com.employee.audit.Audited;
 import com.employee.client.AuthClient;
 import com.employee.domain.entity.Department;
 import com.employee.domain.entity.Employee;
+import com.employee.domain.enums.AuditAction;
 import com.employee.domain.enums.EmployeeStatus;
 import com.employee.domain.enums.NotificationType;
 import com.employee.dtos.request.EmployeeRequestDto;
@@ -67,6 +69,8 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     @Override
     @Transactional
+    @Audited(action = AuditAction.EMPLOYEE_CREATED, entityId = "#result.id",
+            details = "#{#result.firstName} #{#result.lastName} (#{#result.employeeCode}), #{#result.email}")
     public EmployeeResponseDto create(EmployeeRequestDto requestDto) {
 
         String email = requestDto.getEmail().trim().toLowerCase();
@@ -166,6 +170,8 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     @Override
     @Transactional
+    @Audited(action = AuditAction.EMPLOYEE_UPDATED, entityId = "#id",
+            details = "#{#result.firstName} #{#result.lastName} (#{#result.employeeCode})")
     public EmployeeResponseDto update(Long id, EmployeeRequestDto requestDto) {
 
         Employee employee = employeeRepository.findById(id).orElseThrow(
@@ -214,6 +220,8 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     @Override
     @Transactional
+    @Audited(action = AuditAction.EMPLOYEE_APPROVED, entityId = "#id",
+            details = "#{#result.firstName} #{#result.lastName} (#{#result.employeeCode})")
     public EmployeeResponseDto approveEmployee(Long id) {
 
         Employee employee = employeeRepository.findById(id).orElseThrow(
@@ -242,6 +250,8 @@ public class EmployeeServiceImpl implements EmployeeService {
 
     @Override
     @Transactional
+    @Audited(action = AuditAction.EMPLOYEE_OFFBOARDED, entityId = "#id",
+            details = "#{#result.firstName} #{#result.lastName} (#{#result.employeeCode})")
     public EmployeeResponseDto offboardingEmployee(Long id) {
 
         Employee employee = employeeRepository.findById(id)
@@ -266,6 +276,8 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Override
     @CacheEvict(value = {"dashboard", "attrition", "skillGaps"}, allEntries = true)
     @Transactional
+    @Audited(action = AuditAction.EMPLOYEE_EXITED, entityId = "#id",
+            details = "#{#result.firstName} #{#result.lastName} (#{#result.employeeCode}), reason: #{#reason}")
     public EmployeeResponseDto exitEmployee(Long id, String reason) {
 
         if (reason == null || reason.isBlank()) {
@@ -303,6 +315,8 @@ public class EmployeeServiceImpl implements EmployeeService {
     @Override
     @CacheEvict(value = {"skillGaps", "dashboard"}, allEntries = true)
     @Transactional
+    @Audited(action = AuditAction.EMPLOYEE_UPDATED, entityId = "#id",
+            details = "#{#result.firstName} #{#result.lastName} (#{#result.employeeCode}), skills: #{#result.skills}")
     public EmployeeResponseDto updateSkills(Long id, SkillsRequestDto request) {
         Employee employee = employeeRepository.findById(id)
                 .orElseThrow(

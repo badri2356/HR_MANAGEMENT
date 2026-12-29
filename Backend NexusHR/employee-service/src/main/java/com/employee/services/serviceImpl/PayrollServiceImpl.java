@@ -1,10 +1,12 @@
 package com.employee.services.serviceImpl;
 
+import com.employee.audit.Audited;
 import com.employee.config.AttendanceProperties;
 import com.employee.domain.entity.Employee;
 import com.employee.domain.entity.PayrollRun;
 import com.employee.domain.entity.Payslip;
 import com.employee.domain.entity.SalaryStructure;
+import com.employee.domain.enums.AuditAction;
 import com.employee.domain.enums.EmployeeStatus;
 import com.employee.domain.enums.NotificationType;
 import com.employee.domain.enums.PayrollStatus;
@@ -76,6 +78,8 @@ public class PayrollServiceImpl implements PayrollService {
 
     @Override
     @Transactional
+    @Audited(action = AuditAction.SALARY_UPDATED, entityId = "#employeeId",
+            details = "#{#result.employeeName}: new monthly gross #{#result.grossMonthly}")
     public SalaryStructureResponseDto setSalary(Long employeeId, SalaryStructureRequestDto request) {
 
         Employee employee = employeeRepository.findById(employeeId)
@@ -120,6 +124,8 @@ public class PayrollServiceImpl implements PayrollService {
 
     @Override
     @Transactional   // all-or-nothing: the run and all its payslips are saved together, or nothing is
+    @Audited(action = AuditAction.PAYROLL_CREATED, entityId = "#result.id",
+            details = "Payroll #{#result.month}, #{#result.employeeCount} employees, net #{#result.totalNet}")
     public PayrollRunResponseDto createRun(YearMonth month) {
 
         // 1. Payroll can't be run for a month that hasn't happened yet
@@ -291,6 +297,8 @@ public class PayrollServiceImpl implements PayrollService {
 
     @Override
     @Transactional
+    @Audited(action = AuditAction.PAYROLL_PROCESSED, entityId = "#runId",
+            details = "Payroll #{#result.month}, #{#result.employeeCount} employees, net #{#result.totalNet}")
     public PayrollRunResponseDto processRun(Long runId, String adminEmail) {
         PayrollRun run = payrollRunRepository.findById(runId)
                 .orElseThrow(
@@ -307,6 +315,8 @@ public class PayrollServiceImpl implements PayrollService {
     @Override
     @CacheEvict(value = "dashboard", allEntries = true)
     @Transactional
+    @Audited(action = AuditAction.PAYROLL_PAID, entityId = "#runId",
+            details = "Payroll #{#result.month}, #{#result.employeeCount} employees, net #{#result.totalNet}")
     public PayrollRunResponseDto payRun(Long runId, String adminEmail) {
         PayrollRun run = payrollRunRepository.findById(runId)
                 .orElseThrow(
@@ -333,6 +343,7 @@ public class PayrollServiceImpl implements PayrollService {
 
     @Override
     @Transactional
+    @Audited(action = AuditAction.PAYROLL_DELETED, entityId = "#runId")
     public void deleteRun(Long runId) {
         PayrollRun run = payrollRunRepository.findById(runId)
                 .orElseThrow(

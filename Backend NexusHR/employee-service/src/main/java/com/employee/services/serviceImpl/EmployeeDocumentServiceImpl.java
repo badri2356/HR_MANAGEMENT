@@ -1,7 +1,9 @@
 package com.employee.services.serviceImpl;
 
+import com.employee.audit.Audited;
 import com.employee.domain.entity.Employee;
 import com.employee.domain.entity.EmployeeDocument;
+import com.employee.domain.enums.AuditAction;
 import com.employee.domain.enums.DocumentType;
 import com.employee.domain.enums.EmployeeStatus;
 import com.employee.domain.enums.NotificationType;
@@ -119,6 +121,8 @@ public class EmployeeDocumentServiceImpl implements EmployeeDocumentService {
 
     @Override
     @Transactional
+    @Audited(action = AuditAction.DOCUMENT_VERIFIED, entityId = "#documentId",
+            details = "#{#result.documentType} of employee #{#result.employeeId}, file #{#result.fileName}")
     public DocumentResponseDto verify(Long documentId, Authentication authentication) {
         EmployeeDocument document = documentRepository.findById(documentId)
                 .orElseThrow(() -> new ResourceNotFoundException("Document not found with id " + documentId));

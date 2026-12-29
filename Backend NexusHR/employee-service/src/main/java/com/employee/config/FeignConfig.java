@@ -8,7 +8,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * Forwards the caller's JWT on every Feign call, so services don't have to pass it by hand.
+ * Forwards the caller's JWT and IP address on every Feign call, so services don't have to pass it by hand.
  */
 @Configuration
 public class FeignConfig {
@@ -20,6 +20,11 @@ public class FeignConfig {
                 String auth = attrs.getRequest().getHeader(HttpHeaders.AUTHORIZATION);
                 if (auth != null) {
                     template.header(HttpHeaders.AUTHORIZATION, auth);
+                }
+                // The user's address from the gateway, so auth-service's audit log doesn't show this service's address
+                String clientIp = attrs.getRequest().getHeader("X-Client-IP");
+                if (clientIp != null) {
+                    template.header("X-Client-IP", clientIp);
                 }
             }
         };

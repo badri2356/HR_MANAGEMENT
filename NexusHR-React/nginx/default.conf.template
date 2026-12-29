@@ -1,0 +1,71 @@
+# ${GATEWAY_URL} and ${NGINX_LOCAL_RESOLVERS} are filled in when the container starts.
+
+# WebSocket calls need "Connection: upgrade", normal calls do not
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      '';
+}
+
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+    root /usr/share/nginx/html;
+
+    # Look the gateway up again every 10 seconds, so nginx still finds it after a restart
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+    set $gateway ${GATEWAY_URL};
+
+    # employee-service allows 10 MB per request
+    client_max_body_size 11m;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    proxy_http_version 1.1;
+    # Keep host and port, so the gateway sees the same site as the browser (no CORS problem)
+    proxy_set_header Host $http_host;
+    # The gateway limits requests per client address, so it must be the real one.
+    # Overwrite or remove (empty) these headers, so a client cannot send a fake address
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Forwarded-Host "";
+    proxy_set_header X-Forwarded-Port "";
+    proxy_set_header X-Forwarded-Prefix "";
+    proxy_set_header Forwarded "";
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $connection_upgrade;
+
+    location /api/ {
+        proxy_pass $gateway;
+        proxy_read_timeout 65s;      # a bit longer than the gateway's own 60s (slow AI answers)
+    }
+
+    # Live notifications (WebSocket)
+    location = /ws {
+        proxy_pass $gateway;
+        proxy_read_timeout 1h;       # do not close a quiet connection
+    }
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok";
+    }
+
+    # File names in /assets contain a hash, so the browser may keep them for a year
+    location /assets/ {
+        expires 1y;
+        try_files $uri =404;
+    }
+
+    # React Router: every other URL gets index.html, never cached so new versions show up
+    location / {
+        expires -1;
+        try_files $uri /index.html;
+    }
+}

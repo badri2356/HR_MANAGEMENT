@@ -89,3 +89,33 @@ npm run build    # output goes to dist/
 
 Set `VITE_API_URL` in a `.env` file (see `.env.example`) to your deployed gateway URL.
 The live notifications always connect to `/ws` on the same host as the website, so the web server must forward `/ws` to the gateway.
+
+## Run everything with Docker
+
+In the project root (the folder with `docker-compose.yml`), in PowerShell:
+
+```powershell
+Copy-Item .env.example .env      # then fill in the 3 required secrets
+docker compose up --build        # opens on http://localhost:3000
+```
+
+A new database has no users. Create the first admin (use your own email):
+
+```powershell
+docker compose exec postgres sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB -v email=you@example.com -f /scripts/first-admin.sql'
+```
+
+Then set its password. The website has no "Forgot password" and "Reset password" pages yet, so call the API:
+
+```powershell
+$api = "http://localhost:3000/api/auth"
+Invoke-RestMethod "$api/forgot-password" -Method Post -ContentType application/json -Body (@{ email = "you@example.com" } | ConvertTo-Json)
+
+# Without a mail server the link is in the log (only when MAIL_LOG_LINKS=true). Copy the text after "token="
+docker compose logs auth-service | Select-String "reset-password"
+
+$body = @{ token = Read-Host "Token"; newPassword = Read-Host "New password" } | ConvertTo-Json
+Invoke-RestMethod "$api/reset-password" -Method Post -ContentType application/json -Body $body
+```
+
+Only the frontend has an open port. nginx (`nginx/default.conf.template`) forwards `/api` and `/ws` to the gateway.

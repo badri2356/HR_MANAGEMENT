@@ -1,0 +1,5 @@
+# Only pom.xml and src are needed to build. Everything else stays out of the image
+# (target, IDE files, uploaded documents, secrets).
+*
+!pom.xml
+!src
