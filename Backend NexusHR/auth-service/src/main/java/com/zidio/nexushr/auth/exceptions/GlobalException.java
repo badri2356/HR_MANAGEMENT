@@ -5,6 +5,7 @@ import com.zidio.nexushr.auth.dto.response.ErrorResponse;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -20,6 +21,14 @@ public class GlobalException {
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
                 .body(new ErrorResponse(400, exception.getMessage(), java.time.Instant.now()));
+    }
+
+    // Wrong email or password, or an invalid refresh token
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<?> exceptionHandler(BadCredentialsException exception) {
+        return ResponseEntity
+                .status(HttpStatus.UNAUTHORIZED)
+                .body(new ErrorResponse(401, exception.getMessage(), java.time.Instant.now()));
     }
 
     @ExceptionHandler(AccountInactiveException.class)

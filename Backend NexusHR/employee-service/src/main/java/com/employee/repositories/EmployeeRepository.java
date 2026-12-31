@@ -30,10 +30,10 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
     @EntityGraph(attributePaths = {"department", "manager"})
     Page<Employee> findByManagerEmail(String managerEmail, Pageable pageable);
 
-    long countByStatus(EmployeeStatus status);
+    long countByStatusIn(Collection<EmployeeStatus> statuses);
 
-    // How many people in a manager's team have this status
-    long countByManagerEmailAndStatus(String managerEmail, EmployeeStatus status);
+    // How many people in a manager's team have one of these statuses
+    long countByManagerEmailAndStatusIn(String managerEmail, Collection<EmployeeStatus> statuses);
 
     List<Employee> findByStatusIn(Collection<EmployeeStatus> statuses);
 

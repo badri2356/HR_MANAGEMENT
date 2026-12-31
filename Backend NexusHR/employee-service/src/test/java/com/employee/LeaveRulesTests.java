@@ -67,6 +67,39 @@ class LeaveRulesTests {
         verify(leaves, never()).save(any());
     }
 
+    // Why: people in their notice period still work until their exit date
+    @Test
+    void noticePeriodEmployeeCanApplyForLeave() {
+        member.setStatus(EmployeeStatus.NOTICE_PERIOD);
+
+        LeaveResponseDto leave = service.apply("member@example.com", request(THURSDAY, THURSDAY));
+
+        assertThat(leave.getStatus()).isEqualTo(LeaveStatus.PENDING);
+    }
+
+    // Why: after the exit date the person no longer works here
+    @Test
+    void leaveAfterExitDateIsRefused() {
+        member.setStatus(EmployeeStatus.NOTICE_PERIOD);
+        member.setExitDate(THURSDAY);
+
+        // The last working day itself is allowed, one day later is not
+        assertThat(service.apply("member@example.com", request(THURSDAY, THURSDAY)).getDays()).isEqualTo(1);
+        assertThatThrownBy(() -> service.apply("member@example.com", request(THURSDAY, THURSDAY.plusDays(1))))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("exit date");
+    }
+
+    // Why: someone who already left must not be able to ask for leave
+    @Test
+    void exitedEmployeeCannotApplyForLeave() {
+        member.setStatus(EmployeeStatus.EXITED);
+
+        assertThatThrownBy(() -> service.apply("member@example.com", request(THURSDAY, THURSDAY)))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Only working employees can apply for leave");
+    }
+
     @Test
     void nobodyDecidesTheirOwnLeave() {
         for (String role : List.of("ROLE_HR", "ROLE_ADMIN", "ROLE_MANAGER")) {

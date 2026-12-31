@@ -3,13 +3,7 @@ import { Navigate, useLocation, useNavigate, useSearchParams } from 'react-route
 import { errorMessage } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 import { Logo, ThemeToggle } from '../components/common'
-
-const DEMO_ACCOUNTS = [
-  { role: 'Admin', email: 'admin@nexushr.com' },
-  { role: 'HR', email: 'hr@nexushr.com' },
-  { role: 'Manager', email: 'priya@nexushr.com' },
-  { role: 'Employee', email: 'rohit@nexushr.com' },
-]
+import { DEMO_ACCOUNTS, SHOW_DEMO_ACCOUNTS } from '../config/demoAccounts'
 
 export function LoginPage() {
   const { user, login } = useAuth()
@@ -113,21 +107,22 @@ export function LoginPage() {
           {submitting ? 'Signing in…' : 'Sign in'}
         </button>
 
-        <div className="card grid grid-cols-2 gap-x-4 gap-y-3 px-5 py-4 text-sm">
-          <span className="col-span-2 font-semibold">Demo accounts (click to fill)</span>
-          {DEMO_ACCOUNTS.map((a) => (
-            <button
-              key={a.email}
-              type="button"
-              onClick={() => setEmail(a.email)}
-              className="cursor-pointer rounded-xl border-0 bg-transparent p-0 text-left font-[inherit] text-ink"
-            >
-              <b className="font-semibold">{a.role}</b>
-              <br />
-              <span className="text-muted">{a.email}</span>
-            </button>
-          ))}
-        </div>
+        {SHOW_DEMO_ACCOUNTS && (
+          <div className="card flex flex-col gap-3 px-5 py-4 text-sm">
+            <span className="font-semibold">Demo accounts (click to fill)</span>
+            {DEMO_ACCOUNTS.map((a) => (
+              <button
+                key={a.email}
+                type="button"
+                onClick={() => setEmail(a.email)}
+                className="flex cursor-pointer flex-wrap justify-between gap-x-4 rounded-xl border-0 bg-transparent p-0 text-left font-[inherit] text-ink"
+              >
+                <b className="font-semibold">{a.role}</b>
+                <span className="text-muted">{a.email}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </form>
     </div>
   )

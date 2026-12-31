@@ -69,7 +69,7 @@ function RiskList({ pickedId, onPick }: { pickedId?: number; onPick: (person: At
 function Explanation({ person: p }: { person: AttritionRisk }) {
   const query = useQuery({
     queryKey: ['insights', 'prediction', p.employeeId],
-    queryFn: () => getAttritionPrediction(p.employeeId),
+    queryFn: () => getAttritionPrediction(p),
     staleTime: 5 * 60_000, // the AI is slow, so keep its answer for 5 minutes
     retry: false,
   })
@@ -83,6 +83,12 @@ function Explanation({ person: p }: { person: AttritionRisk }) {
     >
       {(prediction) => (
         <>
+          {prediction.source !== 'AI' && (
+            <span className="text-sm text-muted" role="status">
+              AI explanation unavailable right now — showing rule-based reasons
+            </span>
+          )}
+
           <div className="flex flex-wrap gap-9">
             <BigStat label="Risk score" value={String(p.score ?? '—')} />
             <BigStat label="Attendance" value={p.attendanceRate == null ? '—' : `${p.attendanceRate}%`} />
@@ -100,16 +106,17 @@ function Explanation({ person: p }: { person: AttritionRisk }) {
             ))}
           </div>
 
-          <div className="card-dark flex flex-col gap-1.5 rounded-3xl px-[22px] py-5">
-            <span className="flex items-center gap-2.5 text-[15px] font-semibold">
-              <Icon name="ai" size={18} /> Recommended action
-            </span>
-            <span className="leading-normal">{prediction.recommendation}</span>
-          </div>
+          {prediction.recommendation && (
+            <div className="card-dark flex flex-col gap-1.5 rounded-3xl px-[22px] py-5">
+              <span className="flex items-center gap-2.5 text-[15px] font-semibold">
+                <Icon name="ai" size={18} /> Recommended action
+              </span>
+              <span className="leading-normal">{prediction.recommendation}</span>
+            </div>
+          )}
 
           <span className="text-[13px] text-muted">
-            {prediction.source === 'AI' ? 'Written by AI' : 'The AI wasn’t available, so this text comes from the rules'} · the risk
-            level is always set by the rules
+            {prediction.source === 'AI' && 'Written by AI · '}The risk level is always set by the rules
           </span>
         </>
       )}

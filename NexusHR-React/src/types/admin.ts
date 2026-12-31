@@ -24,13 +24,14 @@ export interface AttritionRisk {
   riskLevel: 'LOW' | 'MEDIUM' | 'HIGH'
   attendanceRate: number | null // null = no attendance data yet
   goalProgress: number | null // null = no goals
+  reasons: string[] // the rules' own reasons, always there, also without the AI
 }
 
 // AttritionPrediction.java
 export interface AttritionPrediction {
   employeeId: number
   reasons: string[]
-  recommendation: string
+  recommendation: string | null // null = no answer in time, see getAttritionPrediction
   source: 'AI' | 'RULES' // RULES = the AI was not available, so the backend used its own text
 }
 

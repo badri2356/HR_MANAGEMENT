@@ -29,6 +29,8 @@ import java.util.stream.Collectors;
 public class AttendanceServiceImpl implements AttendanceService {
 
     private static final ZoneId OFFICE_ZONE = ZoneId.of("Asia/Kolkata");
+    // People in their notice period still work until their exit date
+    private static final List<EmployeeStatus> WORKING = List.of(EmployeeStatus.ACTIVE, EmployeeStatus.NOTICE_PERIOD);
 
     private final AttendanceRepository attendanceRepository;
     private final EmployeeRepository employeeRepository;
@@ -46,7 +48,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     @Transactional
     public AttendanceResponseDto checkIn(String email) {
 
-        Employee activeEmployee = findActiveEmployee(email);
+        Employee activeEmployee = findWorkingEmployee(email);
         LocalDate today = LocalDate.now(OFFICE_ZONE);
         LocalTime now = LocalTime.now(OFFICE_ZONE).withNano(0);
 
@@ -69,7 +71,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     @Override
     @Transactional
     public AttendanceResponseDto checkOut(String email) {
-        Employee activeEmployee = findActiveEmployee(email);
+        Employee activeEmployee = findWorkingEmployee(email);
         LocalDate today = LocalDate.now(OFFICE_ZONE);
         LocalTime now = LocalTime.now(OFFICE_ZONE).withNano(0);
 
@@ -109,7 +111,7 @@ public class AttendanceServiceImpl implements AttendanceService {
             return teamSummary(today, authentication.getName().toLowerCase());
         }
 
-        long active = employeeRepository.countByStatus(EmployeeStatus.ACTIVE);
+        long active = employeeRepository.countByStatusIn(WORKING);
         long present = attendanceRepository.countByWorkDateAndAttendanceStatus(today, AttendanceStatus.PRESENT);
         long late = attendanceRepository.countByWorkDateAndAttendanceStatus(today, AttendanceStatus.LATE);
         long halfDay = attendanceRepository.countByWorkDateAndAttendanceStatus(today, AttendanceStatus.HALF_DAY);
@@ -234,7 +236,7 @@ public class AttendanceServiceImpl implements AttendanceService {
         List<Attendance> records = attendanceRepository
                 .findByWorkDateAndEmployeeManagerEmailOrderByCheckInTimeAsc(today, managerEmail);
 
-        long active = employeeRepository.countByManagerEmailAndStatus(managerEmail, EmployeeStatus.ACTIVE);
+        long active = employeeRepository.countByManagerEmailAndStatusIn(managerEmail, WORKING);
         long present = countStatus(records, AttendanceStatus.PRESENT);
         long late = countStatus(records, AttendanceStatus.LATE);
         long halfDay = countStatus(records, AttendanceStatus.HALF_DAY);
@@ -249,13 +251,13 @@ public class AttendanceServiceImpl implements AttendanceService {
                 .count();
     }
 
-    private Employee findActiveEmployee(String email) {
+    private Employee findWorkingEmployee(String email) {
         Employee employee = employeeRepository.findByEmail(email.toLowerCase())
                 .orElseThrow(
                         () -> new ResourceNotFoundException("No employee found for " + email)
                 );
-        if (employee.getStatus() != EmployeeStatus.ACTIVE) {
-            throw new IllegalStateException("Only active employees can mark attendance");
+        if (!WORKING.contains(employee.getStatus())) {
+            throw new IllegalStateException("Only working employees can mark attendance");
         }
         return employee;
     }

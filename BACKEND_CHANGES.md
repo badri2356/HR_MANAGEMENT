@@ -2,6 +2,62 @@
 
 Newest first. Add an entry after every backend change: what, file, why.
 
+## 30 Dec 2026: demo data (not committed)
+
+| Service | Change | Files | Why |
+|---|---|---|---|
+| database | Optional demo data, started by hand. No Java code, table or migration changed | `deploy/postgres/demo-seed.sql` (new) | Screens and roles can be tested with realistic data |
+
+- It is not a Flyway migration on purpose: a migration would also run on a real server.
+- The holidays and payroll formula are copied from employee-service. If those change, change the script too.
+
+## 30 Dec 2026: one Docker project name (not committed)
+
+| Service | Change | Files | Why |
+|---|---|---|---|
+| all | Project name `nexushr`, no `container_name`; containers are now `nexushr-<service>-1` | `docker-compose.yml` | The names were mixed |
+| all | Volumes keep their old names (`nexushrproject_...`) | `docker-compose.yml` | A new project name would open a different database |
+
+## 30 Dec 2026: notice period and faster AI fallback (not committed)
+
+| Service | Change | Files | Why |
+|---|---|---|---|
+| employee | People in their notice period can check in and out, and are counted in the attendance summaries | `AttendanceServiceImpl`, `EmployeeRepository` | They work until their exit date; payroll counted them as absent |
+| employee | People in their notice period can apply for leave, with the same rules as ACTIVE | `LeaveRequestServiceImpl` | They still work until their exit date |
+| employee | Leave can not end after the employee's exit date | `LeaveRequestServiceImpl` | After that day they no longer work here |
+| employee | Ollama must send JSON (`format: json`); the model stays in memory for 30 minutes (`keep-alive`) | `application.yml` | The model forgot the last `}`, so Java could not read the answer; loading the model is slow |
+| employee | Prompt: only the warning signs as reasons, always "the employee"; repeated reasons are removed (`distinct`) | `AttritionPredictionServiceImpl` | The AI added wrong reasons and guessed the gender from names |
+| employee | A failed AI call is not retried (`spring.ai.retry.max-attempts: 0`) | `application.yml` | The retries took longer than the gateway's 60 second limit, so the page got a 504 |
+| employee | Tests with mocks | `AttendanceRulesTests`, `LeaveRulesTests`, `AiFallbackTests` (new) | |
+
+- Days missed before this fix still count as absent.
+- The exit date is only saved when HR marks someone as exited. Until notice-period employees get a planned exit date, the leave check has nothing to compare with.
+
+## 30 Dec 2026: Redis password in Docker (not committed)
+
+| Service | Change | Files | Why |
+|---|---|---|---|
+| redis | Starts with `--requirepass`; the health check logs in | `docker-compose.yml` | Redis was open without a password |
+| gateway, auth, employee | All use `SPRING_DATA_REDIS_HOST`, `_PORT` and `_PASSWORD` | `docker-compose.yml` | Same names everywhere; no Java or `application.yml` change needed |
+
+- `REDIS_PASSWORD` in `.env` is required. A service started outside Docker against this Redis needs `SPRING_DATA_REDIS_PASSWORD`.
+
+## 29 Dec 2026: message for a failed login (not committed)
+
+| Service | Change | Files | Why |
+|---|---|---|---|
+| auth | A wrong email or password, or an invalid refresh token, gives 401 with a JSON message | `GlobalException` | The 401 had an empty body |
+
+## 29 Dec 2026: Docker Compose fixes (not committed)
+
+| Service | Change | Files | Why |
+|---|---|---|---|
+| all | Build folders point to `Backend NexusHR/`; secrets have no default value | `docker-compose.yml` | The old folders do not exist; a missing secret now stops the start with a clear message |
+| all | Database, Redis and backend ports open only on this computer (`127.0.0.1`) | `docker-compose.yml` | Only this computer should reach them |
+| gateway | Service addresses, `FRONTEND_ORIGIN`, `SERVER_FORWARD_HEADERS_STRATEGY` | `docker-compose.yml` | `localhost` inside a container is the container itself; all users would share one rate limit |
+| auth | `JWT_SECRET`, Redis host, mail settings, `FRONTEND_URL`; `DB_URL` without `currentSchema=auth` | `docker-compose.yml` | Could not start; its tables are in `public` |
+| employee | `JWT_SECRET`, `APP_AUTH_URL`, uploads volume; Ollama is optional | `docker-compose.yml` | Could not start; documents were lost when the container was recreated |
+
 ## 29 Dec 2026: audit log for accounts (not committed)
 
 | Service | Change | Files | Why |

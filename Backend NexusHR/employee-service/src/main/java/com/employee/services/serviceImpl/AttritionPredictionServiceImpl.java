@@ -20,6 +20,8 @@ public class AttritionPredictionServiceImpl implements AttritionPredictionServic
             The risk level has ALREADY been decided by the system. Do not change it or suggest another level.
             Use ONLY the data provided. Do not invent facts, names or numbers.
             Give at most 3 key drivers, each one short sentence based on the data.
+            Use only the warning signs as reasons. If there are no warning signs, the only reason is "No warning signs".
+            Always write "the employee". Never write the name, he, she, his or her.
             Give one practical, respectful action HR can take.
             If the risk is LOW with no warning signs, say there is nothing concerning.
             Rewrite the warning signs in plain, friendly language for an HR manager; do not just copy them.
@@ -53,7 +55,7 @@ public class AttritionPredictionServiceImpl implements AttritionPredictionServic
                     rules.employeeId(),
                     rules.employeeName(),
                     rules.riskLevel(),                          // always the rules' level
-                    ai.reasons().stream().limit(3).toList(),
+                    ai.reasons().stream().distinct().limit(3).toList(),   // distinct: the AI sometimes repeats a reason
                     ai.recommendation(),
                     "AI");
         } catch (Exception e) {

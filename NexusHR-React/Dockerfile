@@ -8,6 +8,8 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
 # VITE_API_URL stays empty: the browser calls /api on the same site and nginx forwards it
+# "false" hides the demo accounts on the login page (set in docker-compose.yml)
+ARG VITE_SHOW_DEMO_ACCOUNTS=true
 RUN npm run build
 
 # ---------- Stage 2: serve the files with nginx (this image already runs as non-root) ----------

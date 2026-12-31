@@ -8,6 +8,8 @@ spring:
     password: ${DB_PASSWORD}                               # from the environment only
 
   ai:
+    retry:
+      max-attempts: 0                                      # retries after the first call. 0 = if Ollama fails, use the rules at once
     model:
       chat: ollama                                         # use Ollama for chat
     ollama:
@@ -15,6 +17,8 @@ spring:
       chat:
         model: ${OLLAMA_MODEL:llama3.2}
         temperature: 0.2                                   # low = consistent, factual answers
+        format: json                                       # Ollama must send complete JSON, or Java can't read the answer
+        keep-alive: 30m                                    # keep the model in memory, because loading it again is slow
       init:
         pull-model-strategy: never                         # don't download models at startup
 

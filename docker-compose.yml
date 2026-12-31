@@ -1,141 +1,173 @@
-# Starts all of NexusHR:   docker compose up --build
-# First copy .env.example to .env and fill in the secrets.
-# ":?" means: stop with this message if the value is missing in .env.
-
+# Containers are named nexushr-<service>-1.
+# Stop everything, also the optional AI services:  docker compose --profile "*" down
 name: nexushr
 
-# Settings that both database services share
-x-backend-env: &backend-env
-  DB_USERNAME: ${POSTGRES_USER:-nexushr}
-  DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
-  JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
-  SPRING_DATA_REDIS_HOST: redis
-  SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
-  MAIL_HOST: ${MAIL_HOST:-}
-  MAIL_PORT: ${MAIL_PORT:-587}
-  MAIL_USERNAME: ${MAIL_USERNAME:-}
-  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
-  MANAGEMENT_HEALTH_MAIL_ENABLED: "false"      # a mail server problem must not mark the app as down
-  SHOW_SQL: "false"
-  SWAGGER_ENABLED: "false"
-  ERROR_INCLUDE_MESSAGE: ${ERROR_INCLUDE_MESSAGE:-always}
-
 services:
+
   postgres:
     image: postgres:17-alpine
-    restart: unless-stopped
     environment:
       POSTGRES_DB: hr_management
       POSTGRES_USER: ${POSTGRES_USER:-nexushr}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-nexushr} -d hr_management" ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./deploy/postgres:/scripts:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
 
   redis:
     image: redis:7-alpine
-    restart: unless-stopped
     environment:
+      # Also read by redis-cli, so the health check logs in with it
       REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
-    command: ["sh", "-c", "exec redis-server --requirepass \"$$REDISCLI_AUTH\""]
+    command: [ "sh", "-c", "exec redis-server --requirepass \"$$REDISCLI_AUTH\"" ]
+    ports:
+      - "127.0.0.1:6379:6379"
+    restart: unless-stopped
     volumes:
       - redis-data:/data
     healthcheck:
-      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
-      interval: 5s
+      test: [ "CMD-SHELL", "redis-cli ping | grep -q PONG" ]
+      interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 5
+
+  api-gateway:
+    build:
+      context: ./Backend NexusHR/api-gateway
+    image: nexushr/api-gateway:latest
+    restart: unless-stopped
+    environment:
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      - AUTH_SERVICE_URL=http://auth-service:8081
+      - EMPLOYEE_SERVICE_URL=http://employee-service:8082
+      - FRONTEND_ORIGIN=${FRONTEND_URL:-http://localhost:3000}
+      - SERVER_FORWARD_HEADERS_STRATEGY=native
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      employee-service:
+        condition: service_healthy
 
   auth-service:
-    build: ./Backend NexusHR/auth-service
+    build:
+      context: ./Backend NexusHR/auth-service
+    image: nexushr/auth-service:latest
     restart: unless-stopped
     environment:
-      <<: *backend-env
-      DB_URL: jdbc:postgresql://postgres:5432/hr_management
-      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
-      MAIL_LOG_LINKS: ${MAIL_LOG_LINKS:-false}
-      APP_MAIL_FROM: ${MAIL_USERNAME:-no-reply@nexushr.com}
+      - DB_URL=jdbc:postgresql://postgres:5432/hr_management
+      - DB_USERNAME=${POSTGRES_USER:-nexushr}
+      - DB_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env}
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      - FRONTEND_URL=${FRONTEND_URL:-http://localhost:3000}
+      - MAIL_HOST=${MAIL_HOST:-}
+      - MAIL_PORT=${MAIL_PORT:-587}
+      - MAIL_USERNAME=${MAIL_USERNAME:-}
+      - MAIL_PASSWORD=${MAIL_PASSWORD:-}
+      - MAIL_LOG_LINKS=${MAIL_LOG_LINKS:-false}
+      - MANAGEMENT_HEALTH_MAIL_ENABLED=false
+    ports:
+      - "127.0.0.1:8081:8081"
     depends_on:
-      postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
 
   employee-service:
-    build: ./Backend NexusHR/employee-service
+    build:
+      context: ./Backend NexusHR/employee-service
+    image: nexushr/employee-service:latest
     restart: unless-stopped
     environment:
-      <<: *backend-env
-      DB_URL: jdbc:postgresql://postgres:5432/hr_management?currentSchema=employee
-      APP_AUTH_URL: http://auth-service:8081
-      UPLOAD_DIR: /app/uploads
-      MAIL_REDIRECT_TO: ${MAIL_REDIRECT_TO:-}
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
-    extra_hosts:
-      - host.docker.internal:host-gateway      # lets the container reach Ollama on your own computer
+      - DB_URL=jdbc:postgresql://postgres:5432/hr_management?currentSchema=employee
+      - DB_USERNAME=${POSTGRES_USER:-nexushr}
+      - DB_PASSWORD=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env}
+      - APP_AUTH_URL=http://auth-service:8081
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - SPRING_DATA_REDIS_PASSWORD=${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      - OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      - OLLAMA_MODEL=${OLLAMA_MODEL:-llama3.2}
+      - UPLOAD_DIR=/app/uploads
+      - MAIL_HOST=${MAIL_HOST:-}
+      - MAIL_PORT=${MAIL_PORT:-587}
+      - MAIL_USERNAME=${MAIL_USERNAME:-}
+      - MAIL_PASSWORD=${MAIL_PASSWORD:-}
+      - MANAGEMENT_HEALTH_MAIL_ENABLED=false
+    ports:
+      - "127.0.0.1:8082:8082"
     volumes:
       - employee-uploads:/app/uploads
     depends_on:
-      postgres: { condition: service_healthy }
-      redis: { condition: service_healthy }
-      auth-service: { condition: service_healthy }
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      auth-service:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+        required: false
 
-  api-gateway:
-    build: ./Backend NexusHR/api-gateway
-    restart: unless-stopped
-    environment:
-      AUTH_SERVICE_URL: http://auth-service:8081
-      EMPLOYEE_SERVICE_URL: http://employee-service:8082
-      FRONTEND_ORIGIN: ${FRONTEND_URL:-http://localhost:3000}
-      SPRING_DATA_REDIS_HOST: redis            # counters of the rate limiter
-      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
-      # Read the real client address from nginx. Without this all users would share one rate limit.
-      # Safe only because the gateway has no open port and nginx overwrites these headers.
-      SERVER_FORWARD_HEADERS_STRATEGY: native
-    depends_on:
-      redis: { condition: service_healthy }
-      auth-service: { condition: service_healthy }
-      employee-service: { condition: service_healthy }
-
-  # The only container you can reach from outside. It forwards /api and /ws to the gateway.
   frontend:
-    build: ./NexusHR-React
+    build:
+      context: ./NexusHR-React
+      args:
+        VITE_SHOW_DEMO_ACCOUNTS: ${VITE_SHOW_DEMO_ACCOUNTS:-true}
     restart: unless-stopped
     ports:
       - "${FRONTEND_PORT:-3000}:8080"
     depends_on:
-      api-gateway: { condition: service_healthy }
+        api-gateway:
+            condition: service_healthy
 
-  # ---------- Optional AI:  docker compose --profile ai up --build ----------
   ollama:
     image: ollama/ollama:latest
-    profiles: [ai]
+    profiles: [ ai ]
     restart: unless-stopped
     volumes:
       - ollama-data:/root/.ollama
     healthcheck:
-      test: ["CMD", "ollama", "list"]
+      test: [ "CMD", "ollama", "list" ]
       interval: 10s
       timeout: 5s
       retries: 10
 
-  # Downloads the model once, then stops
   ollama-pull:
     image: ollama/ollama:latest
-    profiles: [ai]
+    profiles: [ ai ]
     environment:
       OLLAMA_HOST: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.2}
-    entrypoint: ["sh", "-c", "ollama pull \"$$OLLAMA_MODEL\""]
+    entrypoint: [ "sh", "-c", "ollama pull \"$$OLLAMA_MODEL\"" ]
     depends_on:
       ollama: { condition: service_healthy }
 
+
+# Fixed names: the data was made under the old project name. Changing them starts with an empty or old database.
 volumes:
   postgres-data:
+    name: nexushrproject_postgres-data
   redis-data:
+    name: nexushrproject_redis-data
   employee-uploads:
+    name: nexushrproject_employee-uploads
   ollama-data:

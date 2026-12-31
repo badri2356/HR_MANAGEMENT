@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios'
 import { api, getData, getList, isNotFound } from '../lib/api'
 import type { ApiResponse } from '../types/api'
 import type { AdminDashboard, AttritionPrediction, AttritionRisk, PayrollRun, Salary, SkillGap } from '../types/admin'
@@ -9,8 +10,17 @@ export const getAdminDashboard = () => getData<AdminDashboard>('/api/dashboard/a
 // Highest risk first
 export const getAttritionRisks = () => getList<AttritionRisk>('/api/insights/attrition')
 // Asks the AI, so it can take a while
-export const getAttritionPrediction = (employeeId: number) =>
-  getData<AttritionPrediction>(`/api/insights/attrition/${employeeId}/prediction`)
+// The AI can be off or too slow. The backend then sends source "RULES", or the gateway stops waiting (504).
+// In both cases we show the rule-based reasons. Other errors (e.g. 403) still show as errors.
+export async function getAttritionPrediction(person: AttritionRisk): Promise<AttritionPrediction> {
+  const rules: AttritionPrediction = { employeeId: person.employeeId, reasons: person.reasons, recommendation: null, source: 'RULES' }
+  try {
+    return (await getData<AttritionPrediction>(`/api/insights/attrition/${person.employeeId}/prediction`)) ?? rules
+  } catch (error) {
+    if (isAxiosError(error) && (error.response?.status ?? 0) >= 500) return rules
+    throw error
+  }
+}
 export const getSkillGaps = () => getList<SkillGap>('/api/insights/skill-gaps')
 
 // Newest first

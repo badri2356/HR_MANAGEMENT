@@ -99,6 +99,12 @@ Copy-Item .env.example .env      # then fill in the 3 required secrets
 docker compose up --build        # opens on http://localhost:3000
 ```
 
+Stop everything (your data stays; do not add `-v`, it deletes the database):
+
+```powershell
+docker compose --profile "*" down    # "*" also stops the optional AI services
+```
+
 A new database has no users. Create the first admin (use your own email):
 
 ```powershell
@@ -117,5 +123,19 @@ docker compose logs auth-service | Select-String "reset-password"
 $body = @{ token = Read-Host "Token"; newPassword = Read-Host "New password" } | ConvertTo-Json
 Invoke-RestMethod "$api/reset-password" -Method Post -ContentType application/json -Body $body
 ```
+
+### Demo data (optional)
+
+Adds 21 employees in 5 departments with attendance, leave, paid payroll for October and November 2026, goals, reviews, pulse checks and notifications. Never run it on a real company database.
+
+```powershell
+docker compose exec postgres sh -c 'psql -U $POSTGRES_USER -d $POSTGRES_DB -f /scripts/demo-seed.sql'
+```
+
+- At the end it prints the number of rows and four checks that must be 0. Lists in the app can show old data for up to 5 minutes (cache).
+- You can run it again: it adds only what is missing, for example the attendance of new days. It never deletes and does not touch your Admin or the audit logs.
+- Demo logins have no password. Set one with the reset link steps above: `rohit.sharma@nexushr.example` (Employee), `priya.nair@nexushr.example` (Manager), `kavita.rao@nexushr.example` (HR).
+- The login page lists the demo emails. Change them in `src/config/demoAccounts.ts`. To hide the box, set `VITE_SHOW_DEMO_ACCOUNTS=false` in the root `.env` and run `docker compose up -d --build frontend`.
+- See the rows it made: every row has `created_by = 'demo-seed.sql'`.
 
 Only the frontend has an open port. nginx (`nginx/default.conf.template`) forwards `/api` and `/ws` to the gateway.

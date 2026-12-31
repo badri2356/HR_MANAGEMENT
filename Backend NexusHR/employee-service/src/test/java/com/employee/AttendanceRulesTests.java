@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -113,21 +114,8 @@ class AttendanceRulesTests {
                         : day.getDayOfMonth() == 4 || day.getDayOfMonth() == 6 ? AttendanceStatus.HALF_DAY
                         : AttendanceStatus.PRESENT))
                 .toArray(Attendance[]::new));
-        when(attendance.existsByWorkDateBetween(any(), any())).thenReturn(true);
 
-        SalaryStructure salary = new SalaryStructure();
-        salary.setEmployee(employee);
-        salary.setBasic(new BigDecimal("19000"));
-        salary.setHra(BigDecimal.ZERO);
-        salary.setAllowances(BigDecimal.ZERO);
-        salary.setPfApplicable(true);
-        SalaryStructureRepository salaries = mock();
-        PayrollRunRepository runs = mock();
-        when(salaries.findByEmployeeIdIn(any())).thenReturn(List.of(salary));
-        when(employees.findByStatusIn(any())).thenReturn(List.of(employee));
-        when(runs.save(any())).thenAnswer(call -> call.getArgument(0));
-        PayrollServiceImpl payroll = new PayrollServiceImpl(salaries, mock(), employees, attendance, service, runs, mock(), rules, mock());
-        PayslipResponseDto payslip = payroll.createRun(NOVEMBER).getPayslips().getFirst();
+        PayslipResponseDto payslip = novemberPayslip();
 
         assertThat(payslip.getWorkingDays()).isEqualTo(19);
         assertThat(payslip.getAbsentDays()).isEqualTo(1);
@@ -135,6 +123,63 @@ class AttendanceRulesTests {
         assertThat(payslip.getLossOfPay()).isEqualByComparingTo("2000");   // 1000 a day x (1 + 2 x 0.5)
         assertThat(payslip.getGrossPay()).isEqualByComparingTo("17000");
         assertThat(payslip.getPf()).isEqualByComparingTo("2040");          // 12% of 17000
+    }
+
+    // Why: people in their notice period still work until their exit date
+    @Test
+    void noticePeriodEmployeeCanCheckIn() {
+        employee.setStatus(EmployeeStatus.NOTICE_PERIOD);
+
+        service.checkIn("test@example.com");
+
+        verify(attendance).save(any());
+    }
+
+    @Test
+    void noticePeriodEmployeeCanCheckOut() {
+        employee.setStatus(EmployeeStatus.NOTICE_PERIOD);
+        Attendance today = record(LocalDate.now(INDIA), AttendanceStatus.PRESENT);
+        when(attendance.findByEmployeeIdAndWorkDate(any(), any())).thenReturn(Optional.of(today));
+
+        service.checkOut("test@example.com");
+
+        assertThat(today.getCheckOutTime()).isNotNull();
+    }
+
+    // Why: someone who already left must not be able to mark attendance
+    @Test
+    void exitedEmployeeCannotCheckIn() {
+        employee.setStatus(EmployeeStatus.EXITED);
+
+        assertThrows(IllegalStateException.class, () -> service.checkIn("test@example.com"));
+    }
+
+    // Why: they came to work every day, so no money may be deducted
+    @Test
+    void payrollCountsAttendanceInNoticePeriodNormally() {
+        employee.setStatus(EmployeeStatus.NOTICE_PERIOD);
+        employee.setExitDate(LocalDate.of(2025, 12, 15));
+        records(NOVEMBER.atDay(1).datesUntil(NOVEMBER.atEndOfMonth().plusDays(1))
+                .filter(rules::isWorkingDay)
+                .map(day -> record(day, AttendanceStatus.PRESENT))
+                .toArray(Attendance[]::new));
+
+        PayslipResponseDto payslip = novemberPayslip();
+
+        assertThat(payslip.getAbsentDays()).isZero();
+        assertThat(payslip.getLossOfPay()).isEqualByComparingTo("0");
+        assertThat(payslip.getGrossPay()).isEqualByComparingTo("19000");
+    }
+
+    // Why: they can check in, so they must also be in the "not checked in" number
+    @Test
+    void summariesCountPeopleInNoticePeriod() {
+        List<EmployeeStatus> working = List.of(EmployeeStatus.ACTIVE, EmployeeStatus.NOTICE_PERIOD);
+        when(employees.countByStatusIn(working)).thenReturn(20L);
+        when(employees.countByManagerEmailAndStatusIn("boss@example.com", working)).thenReturn(5L);
+
+        assertThat(service.attendanceSummary(login("hr@example.com", "ROLE_HR")).notCheckedIn()).isEqualTo(20);
+        assertThat(service.attendanceSummary(login("boss@example.com", "ROLE_MANAGER")).notCheckedIn()).isEqualTo(5);
     }
 
     @Test
@@ -148,9 +193,7 @@ class AttendanceRulesTests {
         when(employees.findById(1L)).thenReturn(Optional.of(employee));
         InsightServiceImpl insights = new InsightServiceImpl(employees, mock(), attendance, mock(), mock(), leaves, plain, noHolidays);
 
-        var admin = new UsernamePasswordAuthenticationToken("admin@example.com", null, AuthorityUtils.createAuthorityList("ROLE_ADMIN"));
-
-        assertThat(insights.getAttritionForEmployee(1L, admin).attendanceRate()).isEqualTo(50.0);
+        assertThat(insights.getAttritionForEmployee(1L, login("admin@example.com", "ROLE_ADMIN")).attendanceRate()).isEqualTo(50.0);
     }
 
     @Test
@@ -172,6 +215,29 @@ class AttendanceRulesTests {
     @Configuration
     @EnableConfigurationProperties(AttendanceProperties.class)
     static class Config {
+    }
+
+    // Runs the November payroll for the test employee: basic salary 19000, so 1000 a day
+    private PayslipResponseDto novemberPayslip() {
+        when(attendance.existsByWorkDateBetween(any(), any())).thenReturn(true);
+
+        SalaryStructure salary = new SalaryStructure();
+        salary.setEmployee(employee);
+        salary.setBasic(new BigDecimal("19000"));
+        salary.setHra(BigDecimal.ZERO);
+        salary.setAllowances(BigDecimal.ZERO);
+        salary.setPfApplicable(true);
+        SalaryStructureRepository salaries = mock();
+        PayrollRunRepository runs = mock();
+        when(salaries.findByEmployeeIdIn(any())).thenReturn(List.of(salary));
+        when(employees.findByStatusIn(any())).thenReturn(List.of(employee));
+        when(runs.save(any())).thenAnswer(call -> call.getArgument(0));
+        PayrollServiceImpl payroll = new PayrollServiceImpl(salaries, mock(), employees, attendance, service, runs, mock(), rules, mock());
+        return payroll.createRun(NOVEMBER).getPayslips().getFirst();
+    }
+
+    private static UsernamePasswordAuthenticationToken login(String email, String role) {
+        return new UsernamePasswordAuthenticationToken(email, null, AuthorityUtils.createAuthorityList(role));
     }
 
     // The mock answers like the real query: only the records between the two dates

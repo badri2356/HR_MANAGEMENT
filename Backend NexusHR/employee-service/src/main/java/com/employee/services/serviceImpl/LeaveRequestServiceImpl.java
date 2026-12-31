@@ -57,8 +57,11 @@ public class LeaveRequestServiceImpl implements LeaveService {
                 .orElseThrow(
                         () -> new ResourceNotFoundException("Employee not found with email:" + email)
                 );
-        if (employee.getStatus() != EmployeeStatus.ACTIVE) {
-            throw new IllegalStateException("Only active employees can apply for leave");
+        // People in their notice period still work, so they can take leave too
+        boolean isWorking = employee.getStatus() == EmployeeStatus.ACTIVE
+                || employee.getStatus() == EmployeeStatus.NOTICE_PERIOD;
+        if (!isWorking) {
+            throw new IllegalStateException("Only working employees can apply for leave");
         }
 
         if (request.getToDate().isBefore(request.getFromDate())) {
@@ -66,6 +69,10 @@ public class LeaveRequestServiceImpl implements LeaveService {
         }
         if (request.getFromDate().isBefore(LocalDate.now(OFFICE_ZONE))) {
             throw new IllegalStateException("From date never be a past date");
+        }
+        // After the exit date the person no longer works here. No exit date = not leaving
+        if (employee.getExitDate() != null && request.getToDate().isAfter(employee.getExitDate())) {
+            throw new IllegalStateException("Leave can not be after your exit date " + employee.getExitDate());
         }
 
         int totalDays = countWorkingDays(request.getFromDate(), request.getToDate());
