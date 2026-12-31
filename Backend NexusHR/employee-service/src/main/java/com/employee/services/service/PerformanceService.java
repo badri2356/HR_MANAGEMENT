@@ -4,6 +4,7 @@ import com.employee.dtos.request.GoalRequestDto;
 import com.employee.dtos.request.ReviewRequestDto;
 import com.employee.dtos.response.GoalResponseDto;
 import com.employee.dtos.response.ReviewResponseDto;
+import com.employee.dtos.response.RatingTrendPoint;
 import com.employee.dtos.response.ScoreCard;
 import org.springframework.security.core.Authentication;
 
@@ -27,4 +28,7 @@ public interface PerformanceService {
 
     // Employee scorecard
     ScoreCard getEmployeeScorecard(Long employeeId, Authentication authentication);
+
+    // Average rating per month, last 6 months
+    List<RatingTrendPoint> getRatingTrend(Long employeeId, Authentication authentication);
 }

@@ -1,0 +1,124 @@
+# Runs on every pull request and on every push to main: build + tests.
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:          # "Run workflow" button on GitHub
+
+# The workflow only reads the code
+permissions:
+  contents: read
+
+# A newer push to the same branch stops the older run
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  # ---------- Backend: compile and test the three Spring Boot services, side by side ----------
+  backend:
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false        # show the result of all three, even if one fails
+      matrix:
+        service: [ api-gateway, auth-service, employee-service ]
+
+    # The *ApplicationTests start the whole app, so they need a real database and Redis.
+    # Every matrix job gets its own empty copy; Flyway creates the tables.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: hr_management
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-only
+        ports: [ "5432:5432" ]
+        options: >-
+          --health-cmd "pg_isready -U ci -d hr_management"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: [ "6379:6379" ]
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+
+    defaults:
+      run:
+        working-directory: Backend NexusHR/${{ matrix.service }}
+    env:
+      # employee-service keeps its tables in the "employee" schema, auth-service in "public"
+      DB_URL: jdbc:postgresql://localhost:5432/hr_management${{ matrix.service == 'employee-service' && '?currentSchema=employee' || '' }}
+      DB_USERNAME: ci
+      DB_PASSWORD: ci-only
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: Backend NexusHR/${{ matrix.service }}/pom.xml
+
+      # A new random secret for every run, so no secret is stored in the repository
+      - name: Make a JWT secret
+        run: echo "JWT_SECRET=$(openssl rand -base64 48)" >> "$GITHUB_ENV"
+
+      # "sh": the mvnw file is not marked as executable in git
+      - name: Build and test
+        run: sh ./mvnw -B -ntp verify
+
+  # ---------- Frontend: type check and production build ----------
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: NexusHR-React
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: NexusHR-React/package-lock.json
+      - run: npm ci
+      - run: npm run build    # tsc finds type errors, then Vite builds
+
+  # ---------- Docker: the compose file is valid and all images build ----------
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Fake values: nothing is started here, compose only needs them to be set
+      POSTGRES_PASSWORD: ci-only
+      REDIS_PASSWORD: ci-only
+      JWT_SECRET: ci-only
+      FRONTEND_URL: https://ci.example.com
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
+      - run: docker compose build
+
+  # ---------- Kubernetes: the Helm chart is valid, and deploy/k8s is up to date with it ----------
+  kubernetes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HELM: docker run --rm -v ./deploy/helm/nexushr:/chart:ro alpine/helm:4.3.3
+    steps:
+      - uses: actions/checkout@v7
+      - run: $HELM lint /chart
+      - name: Compare with deploy/k8s/nexushr.yaml
+        run: |
+          $HELM template nexushr /chart --namespace nexushr > rendered.yaml
+          diff deploy/k8s/nexushr.yaml rendered.yaml || { echo "::error::The chart changed. Make deploy/k8s/nexushr.yaml again, see deploy/README.md"; exit 1; }
+      - name: Check against the Kubernetes API
+        run: docker run --rm -i ghcr.io/yannh/kubeconform:v0.8.0 -strict -summary < rendered.yaml

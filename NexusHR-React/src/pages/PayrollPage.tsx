@@ -6,6 +6,8 @@ import {
 import { getEmployees } from '../api/employeeApi'
 import { Chip, PageHeader } from '../components/common'
 import { ConfirmButton } from '../components/ConfirmButton'
+import { ExportButton } from '../components/ExportButton'
+import { FileExportButtons } from '../components/FileExportButtons'
 import { PayslipDownload } from '../components/PayslipDownload'
 import { QueryCard } from '../components/QueryCard'
 import { SelectField } from '../components/SelectField'
@@ -13,10 +15,11 @@ import { BarsSkeleton, FormSkeleton, ListSkeleton, LoadingArea } from '../compon
 import { ShowFor } from '../components/ShowFor'
 import { TextField } from '../components/TextField'
 import { errorMessage } from '../lib/api'
+import { downloadCsv, type CsvColumn } from '../lib/csv'
 import { rupees } from '../lib/money'
 import { addMonths, monthText, officeMonth } from '../lib/officeTime'
 import { enumLabel, fullName } from '../types/employee'
-import type { PayrollRun, Salary } from '../types/admin'
+import type { PayrollRun, RunPayslip, Salary } from '../types/admin'
 
 // HR prepares the payroll, ADMIN processes and pays it (separation of duties, checked by the backend).
 export function PayrollPage() {
@@ -76,6 +79,8 @@ function RunRow({ run }: { run: PayrollRun }) {
         <button type="button" className="pill h-10 border-track px-4" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? 'Hide payslips' : 'Show payslips'}
         </button>
+        <ExportButton small onExport={() => exportRun(run)} />
+        <FileExportButtons small url={`/api/payroll/runs/${run.id}/export`} fileName={`payroll-${run.month}`} />
         {run.status === 'DRAFT' && (
           <>
             <ShowFor roles={['ADMIN']}>
@@ -103,6 +108,22 @@ function RunRow({ run }: { run: PayrollRun }) {
       {open && <Payslips run={run} />}
     </div>
   )
+}
+
+const COLUMNS: CsvColumn<RunPayslip>[] = [
+  { title: 'Employee', value: (p) => p.employeeName },
+  { title: 'Working days', value: (p) => p.workingDays },
+  { title: 'Absent days', value: (p) => p.absentDays },
+  { title: 'Half days', value: (p) => p.halfDays },
+  { title: 'Gross pay', value: (p) => p.grossPay },
+  { title: 'Deductions', value: (p) => p.totalDeduction },
+  { title: 'Net pay', value: (p) => p.netPay },
+]
+
+// The status is in the file name, so nobody mistakes a draft for the final numbers
+async function exportRun(run: PayrollRun) {
+  const fresh = (await getPayrollRun(run.id)) ?? run
+  downloadCsv(`payroll-${fresh.month}-${fresh.status.toLowerCase()}.csv`, COLUMNS, fresh.payslips ?? [])
 }
 
 function Payslips({ run }: { run: PayrollRun }) {

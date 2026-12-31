@@ -6,6 +6,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.Collection;
 import java.util.List;
@@ -45,5 +46,12 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
     @EntityGraph(attributePaths = {"department"})
     List<Employee> findByManagerIdAndStatusIn(Long managerId, Collection<EmployeeStatus> statuses);
 
-
+    // Roles are saved in auth-service's tables, so we join them here (same database)
+    @Query(value = """
+            SELECT e.id FROM employee.employees e
+            JOIN public.user_roles ur ON ur.user_id = e.user_id
+            JOIN public.roles r ON r.id = ur.role_id
+            WHERE r.name = 'ADMIN'
+            """, nativeQuery = true)
+    List<Long> findAdminEmployeeIds();
 }

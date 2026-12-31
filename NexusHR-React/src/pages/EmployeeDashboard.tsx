@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getMyGoals, getMyPayslips, getMyPulse, submitPulse } from '../api/selfServiceApi'
+import { AnnouncementsCard } from '../components/AnnouncementsCard'
 import { AttendanceCard } from '../components/AttendanceCard'
 import { Chip, NoProfilePanel, PageHeader, ProgressBar, VerticalBar } from '../components/common'
 import { LeaveBalanceCard } from '../components/LeaveBalanceCard'
@@ -37,6 +38,7 @@ export function EmployeeDashboard() {
             <GoalsCard />
             <PulseCard />
             <UpcomingCard />
+            <AnnouncementsCard />
           </div>
         </>
       )}

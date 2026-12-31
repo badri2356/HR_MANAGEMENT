@@ -49,6 +49,13 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
             LocalDate from,
             LocalDate to
     );
+    // Everyone's attendance in a date range, for the export. Loads employee and department in the same query
+    @EntityGraph(attributePaths = {"employee", "employee.department"})
+    List<Attendance> findByWorkDateBetweenOrderByWorkDateAscEmployeeFirstNameAsc(
+            LocalDate from,
+            LocalDate to
+    );
+
     // Days before this date with a check-in but no check-out
     List<Attendance> findByWorkDateBeforeAndCheckOutTimeIsNullAndAttendanceStatusIn(
             LocalDate date,

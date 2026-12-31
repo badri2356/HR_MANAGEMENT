@@ -1,0 +1,32 @@
+# The only way in from outside. /api and /ws go straight to the gateway (not through the
+# frontend's nginx), so the gateway sees the real client address for its rate limits.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nexushr
+  labels:
+    {{- include "nexushr.labels" "ingress" | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations: {{ toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.ingress.tlsSecretName }}
+  tls: [ { hosts: [ {{ $.Values.ingress.host }} ], secretName: {{ . }} } ]
+  {{- end }}
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend: { service: { name: api-gateway, port: { name: http } } }
+          # Not "Exact": Traefik (k3s) would then prefer the "/" rule below and send /ws to the frontend
+          - path: /ws
+            pathType: Prefix
+            backend: { service: { name: api-gateway, port: { name: http } } }
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: frontend, port: { name: http } } }

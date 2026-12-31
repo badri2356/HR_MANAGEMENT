@@ -90,6 +90,8 @@ app:
     holidays:                                              # days off, treated like a weekend. Add new ones here
       - "2026-12-25"
       - "2027-01-26"
+  reminders:
+    cron: "0 0 9 * * *"                                    # every day at 9:00 India time (second minute hour ...)
   mail:                                                    # NEW
     from: ${MAIL_USERNAME:no-reply@nexushr.com}            # the sender address
     redirect-to: ${MAIL_REDIRECT_TO:}                      # testing only: send every email here

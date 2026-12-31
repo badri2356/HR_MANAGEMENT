@@ -8,9 +8,11 @@ import com.employee.domain.enums.GoalStatus;
 import com.employee.dtos.request.GoalRequestDto;
 import com.employee.dtos.request.ReviewRequestDto;
 import com.employee.dtos.response.GoalResponseDto;
+import com.employee.dtos.response.RatingTrendPoint;
 import com.employee.dtos.response.ReviewResponseDto;
 import com.employee.dtos.response.ScoreCard;
 import com.employee.exceptions.ResourceNotFoundException;
+import com.employee.insights.RatingTrend;
 import com.employee.repositories.EmployeeRepository;
 import com.employee.repositories.GoalRepository;
 import com.employee.repositories.PerformanceReviewRepository;
@@ -23,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.List;
 
@@ -224,6 +227,16 @@ public class PerformanceServiceImpl implements PerformanceService {
                 goalCompletion,
                 reviews.size(),
                 averageRating);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<RatingTrendPoint> getRatingTrend(Long employeeId, Authentication authentication) {
+        Employee employee = findEmployee(employeeId);
+        checkCanView(employee, authentication);
+
+        List<PerformanceReview> reviews = reviewRepository.findByEmployeeIdOrderByCreatedAtDesc(employeeId);
+        return RatingTrend.calculate(reviews, YearMonth.now(OFFICE_ZONE));
     }
 
     private boolean canManage(Employee employee, Authentication authentication) {

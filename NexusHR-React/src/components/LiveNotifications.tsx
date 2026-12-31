@@ -24,8 +24,13 @@ export function LiveNotifications() {
           queryClient.setQueryData(NOTIFICATIONS_KEY, [notification, ...list.filter((n) => n.id !== notification.id)])
         }
         if (busy || !list) reload()
-        // Leave changed: the leave cards on the open page load again
-        if (notification.type.startsWith('LEAVE_')) void queryClient.invalidateQueries({ queryKey: ['leaves'] })
+        // Leave changed: the leave cards and the manager's "Team overview" on the open page load again
+        if (notification.type.startsWith('LEAVE_')) {
+          void queryClient.invalidateQueries({ queryKey: ['leaves'] })
+          void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+        }
+        // Same for company news
+        if (notification.type === 'ANNOUNCEMENT') void queryClient.invalidateQueries({ queryKey: ['announcements'] })
         setToast(notification)
       },
     })

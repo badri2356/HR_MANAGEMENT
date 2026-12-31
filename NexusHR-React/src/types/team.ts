@@ -10,6 +10,14 @@ export interface AttendanceSummary {
   notCheckedIn: number
 }
 
+// AttendanceResponseDto.java (only the fields we show)
+export interface TeamAttendance {
+  employeeId: number
+  checkInTime: string | null // "09:30:00"
+  checkOutTime: string | null
+  status: 'PRESENT' | 'LATE' | 'HALF_DAY' | 'ABSENT' | null
+}
+
 // LeaveResponseDto.java (only the fields we show)
 export interface LeaveRequest {
   id: number

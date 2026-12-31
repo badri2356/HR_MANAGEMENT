@@ -1,0 +1,61 @@
+# One Postgres pod with its own disk. For a real company, use a managed database with backups.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  labels:
+    {{- include "nexushr.labels" "postgres" | nindent 4 }}
+spec:
+  clusterIP: None
+  selector: { app.kubernetes.io/name: postgres }
+  ports: [ { name: postgres, port: 5432 } ]
+---
+# StatefulSet: the pod keeps its name and its disk after a restart
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  labels:
+    {{- include "nexushr.labels" "postgres" | nindent 4 }}
+spec:
+  serviceName: postgres
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: postgres }
+  template:
+    metadata:
+      labels:
+        {{- include "nexushr.labels" "postgres" | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 70, runAsGroup: 70, fsGroup: 70 }
+      containers:
+        - name: postgres
+          image: {{ .Values.postgres.image }}
+          ports: [ { name: postgres, containerPort: 5432 } ]
+          env:
+            - name: POSTGRES_DB
+              value: hr_management
+            - name: POSTGRES_USER
+              value: {{ .Values.postgres.user | quote }}
+            {{- include "nexushr.secretEnv" (list . "POSTGRES_PASSWORD" "POSTGRES_PASSWORD") | nindent 12 }}
+            # A sub folder: some disks have a "lost+found" folder, and Postgres wants an empty one
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          readinessProbe:
+            exec: { command: [ "sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"" ] }
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: postgres }
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          volumeMounts: [ { name: data, mountPath: /var/lib/postgresql/data } ]
+          resources: {{ toYaml .Values.postgres.resources | nindent 12 }}
+          securityContext:
+            {{- include "nexushr.containerSecurity" . | nindent 12 }}
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ ReadWriteOnce ]
+        resources: { requests: { storage: {{ .Values.postgres.size }} } }

@@ -15,6 +15,13 @@ export function officeMonth() {
   return officeToday().slice(0, 7)
 }
 
+// "2026-12-31T09:30:05Z" -> "31 Dec 2026, 03:00:05 pm" (India time)
+export function officeDateTime(iso: string) {
+  return new Date(iso).toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  })
+}
+
 // "2026-11" -> "November 2026"
 export function monthText(month: string | null | undefined) {
   if (!month) return '—'

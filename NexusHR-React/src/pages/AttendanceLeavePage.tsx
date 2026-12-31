@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { applyForLeave, cancelLeave, getMyAttendance, getMyLeaves } from '../api/selfServiceApi'
 import { AttendanceCard } from '../components/AttendanceCard'
+import { AttendanceExportCard } from '../components/AttendanceExportCard'
 import { Chip, NoProfilePanel, PageHeader } from '../components/common'
 import { DateField } from '../components/DateField'
 import { LeaveBalanceCard } from '../components/LeaveBalanceCard'
 import { QueryCard } from '../components/QueryCard'
+import { ShowFor } from '../components/ShowFor'
 import { ListSkeleton } from '../components/Skeleton'
 import { errorMessage, isNotFound } from '../lib/api'
 import { addMonths, hoursText, monthText, officeMonth, officeToday, shortTime } from '../lib/officeTime'
@@ -35,6 +37,9 @@ export function AttendanceLeavePage() {
           </div>
         </>
       )}
+      <ShowFor roles={['ADMIN', 'HR']}>
+        <AttendanceExportCard />
+      </ShowFor>
     </>
   )
 }

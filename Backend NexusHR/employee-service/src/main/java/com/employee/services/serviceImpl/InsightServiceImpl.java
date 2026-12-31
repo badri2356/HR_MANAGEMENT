@@ -90,7 +90,11 @@ public class InsightServiceImpl implements InsightService {
         } else {
             throw new AccessDeniedException("You are not allowed to view attrition risk");
         }
+        // The admin account runs the system, so it should not get a risk score
+        List<Long> adminIds = employeeRepository.findAdminEmployeeIds();
+
         return employees.stream()
+                .filter(employee -> !adminIds.contains(employee.getId()))
                 .map(this::employeeScore)
                 .sorted(Comparator.comparing(AttritionInsightDto::score).reversed())
                 .toList();

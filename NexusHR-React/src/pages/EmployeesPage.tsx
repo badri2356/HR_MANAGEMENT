@@ -1,12 +1,16 @@
 import { useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Avatar, Chip, PageHeader } from '../components/common'
+import { ExportButton } from '../components/ExportButton'
+import { FileExportButtons } from '../components/FileExportButtons'
 import { Icon } from '../components/Icon'
 import { ShowFor } from '../components/ShowFor'
 import { CardGridSkeleton, Skeleton } from '../components/Skeleton'
 import { AddEmployeeForm } from '../components/AddEmployeeForm'
 import { approveEmployee, getEmployees } from '../api/employeeApi'
 import { errorMessage } from '../lib/api'
+import { downloadCsv, getAllPages, type CsvColumn } from '../lib/csv'
+import { officeToday } from '../lib/officeTime'
 import {
   employeeInitials, formatDate, fullName, statusLabel,
   type Employee, type EmployeeStatus,
@@ -49,10 +53,8 @@ export function EmployeesPage() {
         actions={
           // Managers can view the list, but only ADMIN and HR can create (same rule as the backend)
           <ShowFor roles={['ADMIN', 'HR']}>
-            {/* The backend has no export endpoint yet */}
-            <button type="button" className="pill" disabled>
-              <Icon name="download" size={18} /> Export coming soon
-            </button>
+            <ExportButton onExport={exportEmployees} />
+            <FileExportButtons url="/api/employees/export" fileName="employees" />
             <button type="button" className="pill pill-acc" aria-expanded={adding} onClick={() => setAdding(true)}>
               <Icon name="plus" size={18} /> Add employee
             </button>
@@ -129,6 +131,26 @@ export function EmployeesPage() {
       )}
     </>
   )
+}
+
+const COLUMNS: CsvColumn<Employee>[] = [
+  { title: 'Code', value: (e) => e.employeeCode },
+  { title: 'First name', value: (e) => e.firstName },
+  { title: 'Last name', value: (e) => e.lastName },
+  { title: 'Email', value: (e) => e.email },
+  { title: 'Phone', value: (e) => e.phone },
+  { title: 'Designation', value: (e) => e.designation },
+  { title: 'Department', value: (e) => e.departmentName },
+  { title: 'Manager', value: (e) => e.managerName },
+  { title: 'Employment type', value: (e) => e.employmentType },
+  { title: 'Status', value: (e) => e.employeeStatus },
+  { title: 'Joined', value: (e) => e.joiningDate },
+  { title: 'Exit date', value: (e) => e.exitDate },
+]
+
+// Everyone, not only this page or the current filter. The list can be up to 5 minutes old (cache in the backend).
+async function exportEmployees() {
+  downloadCsv(`employees-${officeToday()}.csv`, COLUMNS, await getAllPages(getEmployees))
 }
 
 function EmployeeCard({ employee: e }: { employee: Employee }) {

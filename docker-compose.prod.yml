@@ -1,0 +1,49 @@
+# Production settings, added on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Set FRONTEND_URL in .env to the real address, e.g. https://hr.example.com.
+# The gateway accepts API calls and live notification (WebSocket) connections only from that website.
+#
+# Swagger (API documentation) is on, at FRONTEND_URL/swagger-ui.html. To turn it off, set
+# SWAGGER_ENABLED=false in .env and run the command above again.
+
+services:
+
+  # "!reset []" removes the ports of docker-compose.yml. The containers still reach each other
+  # on the Docker network, but nothing outside can. Only the frontend keeps an open port.
+  postgres:
+    ports: !reset []
+
+  redis:
+    ports: !reset []
+
+  api-gateway:
+    ports: !reset []
+    environment:
+      # No default here: without the real address the start stops with this message
+      - FRONTEND_ORIGIN=${FRONTEND_URL:?Set FRONTEND_URL in .env to the real address of the website}
+
+  auth-service:
+    ports: !reset []
+    environment:
+      - SWAGGER_ENABLED=${SWAGGER_ENABLED:-true}
+      - SHOW_SQL=false
+      - ERROR_INCLUDE_MESSAGE=never
+      - MAIL_LOG_LINKS=false          # these links can set a password, so never write them to a log
+
+  employee-service:
+    ports: !reset []
+    environment:
+      - SWAGGER_ENABLED=${SWAGGER_ENABLED:-true}
+      # One Swagger page with a list to choose the service. nginx forwards these two addresses
+      - SPRINGDOC_SWAGGERUI_URLS_0_NAME=employee-service
+      - SPRINGDOC_SWAGGERUI_URLS_0_URL=/api-docs/employee
+      - SPRINGDOC_SWAGGERUI_URLS_1_NAME=auth-service
+      - SPRINGDOC_SWAGGERUI_URLS_1_URL=/api-docs/auth
+      - SHOW_SQL=false
+      - ERROR_INCLUDE_MESSAGE=never
+
+  frontend:
+    build:
+      args:
+        VITE_SHOW_DEMO_ACCOUNTS: "false"

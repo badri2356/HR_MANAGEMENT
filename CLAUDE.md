@@ -20,9 +20,9 @@ HR system (Zidio internship project). The user is learning: use simple English.
 - `GET /api/departments` stays public (27 Dec 2026).
 - Leave days skip weekends and holidays (27 Dec 2026).
 
-## Project status (29 Dec 2026)
+## Project status (31 Dec 2026)
 
-**Git:** everything up to audit logs, rate limits and the Docker setup is committed (`bfd40bf`, branch `fix/401-403-and-revoked-tokens`). Mark later uncommitted work with (new). Check `git status` for the current state.
+**Git:** everything up to audit logs, rate limits and the Docker setup is committed (`bfd40bf`), demo data and HR workflow fixes (`b547f5a`, branch `fix/401-403-and-revoked-tokens`). Mark later uncommitted work with (new). Check `git status` for the current state.
 
 **Done**
 - All pages use real data: role-based dashboards (HR/Admin, Manager, Employee), My profile, Employees (add, approve), Attendance & leave, Payroll, Performance, AI insights.
@@ -37,11 +37,18 @@ HR system (Zidio internship project). The user is learning: use simple English.
 - Rate limits in the gateway (Redis, per IP address and route, numbers in `application.yml`); over the limit gives 429 with a JSON message.
 - Both were tested end to end through the gateway on 29 Dec with a temporary Postgres and Redis, not with the user's own data.
 - Docker setup: `docker-compose.yml`, Dockerfiles, nginx, `.env.example`, `deploy/postgres/first-admin.sql`. Steps are in the frontend README. The session that wrote this status did not run it.
-- (new) Demo data: `deploy/postgres/demo-seed.sql`, safe to run again, steps in the frontend README. Tested on a temporary copy; the user runs it on the real database.
-- Frontend build passes. Pages were checked in Chrome with a fake server only.
+- Demo data: `deploy/postgres/demo-seed.sql`, safe to run again, steps in the frontend README. Tested on a temporary copy; the user runs it on the real database.
+- (new) Exports: Excel and PDF from the backend (`/api/employees/export`, `/api/attendance/export`, `/api/payroll/runs/{id}/export`, HR and ADMIN), CSV made in the browser (`src/lib/csv.ts`: Employees, Payroll, Audit log).
+- (new) Announcements: `/api/announcements`, card on every dashboard; HR and ADMIN write and delete; everyone else gets a live bell message.
+- (new) Reminders: every day at 9:00 India time in the bell, for goals due soon (employee) and waiting leave requests (manager). No email.
+- (new) Manager dashboard: `/api/dashboard/manager` (Team overview, team rating trend), "My team" with today's check-ins. Rating trend per person on the Performance page.
+- (new) Audit log page (`/audit-log`, ADMIN only) with filters.
+- (new) CI (`.github/workflows/ci.yml`, not run on GitHub yet), `docker-compose.prod.yml`, Helm chart with HPA, Prometheus and Grafana. Steps in `deploy/README.md`. After a chart change, make `deploy/k8s/nexushr.yaml` again.
+- (new) Swagger in production: `/swagger-ui.html` on the website, through nginx. `SWAGGER_ENABLED=false` in `.env` turns it off.
+- Frontend build passes. The new screens were tested on 31 Dec in Chrome with the real backend and demo data, on a temporary database. The reminders were not tested there.
 
 **In progress: test checklist with the real backend**
-- First restart all three services: employee-service runs migrations up to V14 (audit log table), and the gateway now needs Redis for the limits.
+- First restart all three services: employee-service runs migrations up to V15 (announcements), and the gateway now needs Redis for the limits.
 - Part 1, no login: passed (register and all protected calls give 401).
 - Part 2, Rohit (EMPLOYEE): waiting for the user's results. Then Priya (MANAGER), HR, Admin.
   - Rohit: menu has no Employees/Payroll/AI insights; `/payroll` redirects; check in/out in India time; apply, duplicate and cancel leave; goal to 100% = Done; self review; with his token `/api/employees/1` and `/api/payroll/runs` give 403.
@@ -53,11 +60,11 @@ HR system (Zidio internship project). The user is learning: use simple English.
 
 **Next**
 1. Finish the checklist and fix what fails.
-2. Missing endpoint: employee export.
-3. Missing screens: audit log (Admin), edit/offboard/exit employee, edit skills, documents.
+2. Metrics: `/actuator/prometheus` in the three services (not done). Then set `monitoring.appMetrics: true` in the chart.
+3. Missing screens: edit/offboard/exit employee, edit skills, documents.
 
 **Open bugs and limits**
-- No failed tests known: all tests of the three services passed on 29 Dec. The `*ApplicationTests` of auth-service and employee-service need a database.
+- No failed tests known: all tests of the three services passed on 29 Dec, and the employee-service tests again on 31 Dec with the new features (without `EmployeeServiceApplicationTests`). The `*ApplicationTests` of auth-service and employee-service need a database.
 - The first admin of an empty database is made with `deploy/postgres/first-admin.sql`. Old self-registered accounts should be reviewed.
 - Rate limits: people in one office can share one IP address, so they share the limit (login: 10 at once, then 10 per minute). Behind a proxy the gateway needs `SERVER_FORWARD_HEADERS_STRATEGY=native`. If Redis is down, there is no limit.
 - auth-service writes into `employee.audit_logs`, so both services must use the same database. The old `public.audit_log` table and `AuditLog` entity in auth-service are unused.

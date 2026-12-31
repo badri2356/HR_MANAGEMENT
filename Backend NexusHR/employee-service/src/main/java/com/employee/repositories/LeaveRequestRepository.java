@@ -5,6 +5,8 @@ import com.employee.domain.enums.LeaveStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long> {
@@ -22,4 +24,10 @@ public interface LeaveRequestRepository extends JpaRepository<LeaveRequest, Long
 
     //count of particular status
     long countByStatus(LeaveStatus status);
+
+    int countByEmployeeIdInAndStatus(Collection<Long> employeeIds, LeaveStatus status);
+
+    // How many people of a team are on leave on a day: the leave started on or before it and ends on or after it
+    int countByEmployeeIdInAndStatusAndFromDateLessThanEqualAndToDateGreaterThanEqual(
+            Collection<Long> employeeIds, LeaveStatus status, LocalDate day, LocalDate sameDay);
 }

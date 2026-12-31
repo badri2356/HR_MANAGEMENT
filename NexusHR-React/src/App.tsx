@@ -11,6 +11,7 @@ import { PerformancePage } from './pages/PerformancePage'
 import { PayrollPage } from './pages/PayrollPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { InsightsPage } from './pages/InsightsPage'
+import { AuditLogPage } from './pages/AuditLogPage'
 import { NotificationsPage } from './pages/NotificationsPage'
 
 // The "map" of the app: which URL shows which page.
@@ -30,6 +31,7 @@ export default function App() {
           <Route path="/payroll" element={<RoleRoute allow={PAGE_ROLES.payroll}><PayrollPage /></RoleRoute>} />
           <Route path="/performance" element={<PerformancePage />} />
           <Route path="/insights" element={<RoleRoute allow={PAGE_ROLES.insights}><InsightsPage /></RoleRoute>} />
+          <Route path="/audit-log" element={<RoleRoute allow={PAGE_ROLES.auditLog}><AuditLogPage /></RoleRoute>} />
         </Route>
       </Route>
 

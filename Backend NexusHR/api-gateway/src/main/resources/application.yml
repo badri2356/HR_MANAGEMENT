@@ -97,7 +97,7 @@ spring:
             - id: employee-service
               uri: ${EMPLOYEE_SERVICE_URL:http://localhost:8082}
               predicates:
-                - Path=/api/employees/**, /api/documents/**, /api/departments/**, /api/attendance/**, /api/leaves/**, /api/payroll/**, /api/performances/**, /api/engagement/**, /api/insights/**, /api/dashboard/**, /api/notifications/**, /api/audit-logs/**
+                - Path=/api/employees/**, /api/documents/**, /api/departments/**, /api/attendance/**, /api/leaves/**, /api/payroll/**, /api/performances/**, /api/engagement/**, /api/insights/**, /api/dashboard/**, /api/notifications/**, /api/announcements/**, /api/audit-logs/**
               filters:
                 - *normal-limit
 

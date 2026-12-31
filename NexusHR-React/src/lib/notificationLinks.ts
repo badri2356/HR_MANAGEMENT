@@ -6,6 +6,9 @@ const LINKS: Record<string, string> = {
   LEAVE_REJECTED: '/attendance',
   PAYROLL_PAID: '/profile#payslips', // ProfilePage scrolls to "My payslips"
   EMPLOYEE_APPROVED: '/profile',
+  ANNOUNCEMENT: '/dashboard', // "Announcements" card
+  GOAL_DUE: '/performance',
+  LEAVE_WAITING: '/dashboard', // same card as LEAVE_APPLIED
 }
 
 export function notificationLink(type: string): string | undefined {

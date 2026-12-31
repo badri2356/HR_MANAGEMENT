@@ -21,6 +21,7 @@ ENV GATEWAY_URL=http://api-gateway:8080
 ENV NGINX_ENVSUBST_FILTER="^(GATEWAY_URL|NGINX_LOCAL_RESOLVERS)$"
 
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY nginx/swagger.conf /etc/nginx/swagger.conf
 COPY --from=build /build/dist /usr/share/nginx/html
 
 EXPOSE 8080

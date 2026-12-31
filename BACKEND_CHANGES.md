@@ -2,6 +2,63 @@
 
 Newest first. Add an entry after every backend change: what, file, why.
 
+## 31 Dec 2026: manager dashboard and rating trend (not committed)
+
+| Service | Change | Files | Why |
+|---|---|---|---|
+| employee | `GET /api/dashboard/manager` (MANAGER only): team size, on leave today, waiting leave requests, open and overdue goals, average progress, rating trend | `DashboardController`, `ManagerDashboardService`, `ManagerDashboardServiceImpl`, `ManagerDashboardDto` (new) | A manager gets the numbers of their team in one call |
+| employee | `GET /api/performances/trend/{employeeId}`: average rating per month, last 6 months. Same access rule as the scorecard | `PerformanceController`, `PerformanceService`, `PerformanceServiceImpl`, `RatingTrendPoint` (new) | Shows if someone gets better or worse |
+| employee | The calculation for one person and for a team is in one class | `insights/RatingTrend` (new) | Both are counted the same way, in India time |
+| employee | New queries for a list of employee ids | `GoalRepository`, `PerformanceReviewRepository`, `LeaveRequestRepository` | One query for the whole team instead of one per person |
+| employee | Tests | `ManagerDashboardTests` (new) | |
+
+- A month without reviews has `averageRating: null`, not 0. The trend uses ratings only, because old goal progress is not saved.
+
+## 31 Dec 2026: announcements and reminders (not committed)
+
+| Service | Change | Files | Why |
+|---|---|---|---|
+| employee | Tables: `announcements`; three new notification types allowed | `V15__create_announcements.sql` (new) | The old check on `notifications.type` would refuse the new types |
+| employee | `GET /api/announcements` (everyone, newest 20), `POST` and `DELETE /{id}` (HR, ADMIN) | `AnnouncementController`, `AnnouncementService`, `AnnouncementServiceImpl`, `Announcement`, `AnnouncementRepository`, two DTOs (new) | Company news. Everyone who works here, except the author, gets a bell message |
+| employee | Every day at 9:00 India time: goals due in 3 days or 1 day (to the employee), waiting leave requests (to the manager, working days only) | `ReminderService` (new), `GoalRepository`, `application.yml` (`app.reminders.cron`) | Nobody forgets a deadline or a request |
+| employee | The new types are shown in the bell only, without email and SMS | `NotificationType`, `NotificationListener` | An email to the whole company each time would be too much |
+| gateway | New path `/api/announcements/**` | `application.yml` | Without it the gateway answers 404 |
+| employee | Tests | `AnnouncementTests`, `ReminderTests` (new) | |
+
+- A key in Redis (`reminders:<date>`) makes sure the reminders go out once per day, even with two copies of the service. If the service or Redis is off at 9:00, that day has no reminders.
+
+## 31 Dec 2026: Excel and PDF exports (not committed)
+
+| Service | Change | Files | Why |
+|---|---|---|---|
+| employee | `GET /api/employees/export`, `/api/attendance/export?month=`, `/api/payroll/runs/{id}/export`, all with `?format=XLSX` or `PDF` (HR, ADMIN) | `ExportController`, `ExportService`, `ExportServiceImpl`, `ExportFormat`, `ExportFile` (new) | HR can download the data |
+| employee | One class turns any table into an Excel or PDF file | `TableFileService` (new) | The three exports share the same code |
+| employee | Library Apache POI | `pom.xml` | Java can't create Excel files without a library |
+| employee | Query for everyone's attendance in a date range | `AttendanceRepository` | One query for the month |
+| employee | Tests | `ExportTests` (new) | |
+
+- The PDF font has no Hindi letters or the rupee sign: they would be missing in the file.
+
+## 31 Dec 2026: no admin in the attrition list (not committed)
+
+| Service | Change | Files | Why |
+|---|---|---|---|
+| employee | People with the ADMIN role are not in the attrition list and the dashboard numbers | `EmployeeRepository` (`findAdminEmployeeIds`), `InsightServiceImpl` | The admin account runs the system, it is not a person who may leave |
+| employee | Test | `AttritionListTests` (new) | |
+
+- Reads the roles from auth-service's tables, so both services must use the same database (the audit log needs this too).
+
+## 31 Dec 2026: CI, production Compose and Kubernetes (not committed)
+
+| Service | Change | Files | Why |
+|---|---|---|---|
+| all | GitHub Actions: tests of the three services with Postgres and Redis, frontend build, Docker images, chart check | `.github/workflows/ci.yml` (new) | Errors are found before a merge |
+| all | Production settings: only the frontend has a port; SQL logs and password links in logs are off; Swagger stays on for the evaluators | `docker-compose.prod.yml` (new) | Nothing internal is reachable from outside |
+| all | Helm chart with HPA, Prometheus and Grafana, and the same as plain YAML | `deploy/helm/nexushr`, `deploy/k8s`, `deploy/README.md` (new) | Run on Kubernetes |
+
+- No Java code changed. The gateway already answers 403 when another website opens `/ws`, because its CORS rule (`FRONTEND_ORIGIN`) also covers WebSockets.
+- Not done yet: `/actuator/prometheus` in the services. Until then `monitoring.appMetrics` stays `false`.
+
 ## 30 Dec 2026: demo data (not committed)
 
 | Service | Change | Files | Why |

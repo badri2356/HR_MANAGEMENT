@@ -1,0 +1,68 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  labels:
+    {{- include "nexushr.labels" "auth-service" | nindent 4 }}
+spec:
+  selector: { app.kubernetes.io/name: auth-service }
+  ports: [ { name: http, port: 8081 } ]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  labels:
+    {{- include "nexushr.labels" "auth-service" | nindent 4 }}
+spec:
+  {{- if not .Values.auth.autoscaling.enabled }}
+  replicas: {{ .Values.auth.autoscaling.min }}
+  {{- end }}
+  selector:
+    matchLabels: { app.kubernetes.io/name: auth-service }
+  template:
+    metadata:
+      labels:
+        {{- include "nexushr.labels" "auth-service" | nindent 8 }}
+      {{- include "nexushr.scrape" . | nindent 6 }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{ toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: { runAsNonRoot: true, runAsUser: 100, runAsGroup: 101 }
+      initContainers:
+        {{- include "nexushr.waitForPostgres" . | nindent 8 }}
+      containers:
+        - name: auth-service
+          image: {{ .Values.imageRegistry }}{{ .Values.auth.image }}
+          imagePullPolicy: {{ .Values.imagePullPolicy }}
+          ports: [ { name: http, containerPort: 8081 } ]
+          env:
+            {{- include "nexushr.javaEnv" . | nindent 12 }}
+            {{- include "nexushr.databaseEnv" . | nindent 12 }}
+            - name: DB_URL
+              value: jdbc:postgresql://postgres:5432/hr_management
+            # Used for the links in emails
+            - name: FRONTEND_URL
+              value: {{ include "nexushr.url" . }}
+            # These links can set a password, so never write them to a log
+            - name: MAIL_LOG_LINKS
+              value: "false"
+          # tcpSocket: /actuator/health needs a login in auth-service.
+          # The port opens only after the database is connected.
+          startupProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket: { port: http }
+          livenessProbe:
+            tcpSocket: { port: http }
+            periodSeconds: 20
+          lifecycle: { preStop: { sleep: { seconds: 5 } } }
+          resources: {{ toYaml .Values.auth.resources | nindent 12 }}
+          securityContext:
+            {{- include "nexushr.containerSecurity" . | nindent 12 }}
+{{- include "nexushr.hpa" (list "auth-service" .Values.auth.autoscaling) }}

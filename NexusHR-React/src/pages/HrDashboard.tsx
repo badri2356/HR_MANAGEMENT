@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { getAdminDashboard, getPayrollRuns } from '../api/adminApi'
 import { getAttendanceSummary } from '../api/teamApi'
+import { AnnouncementsCard } from '../components/AnnouncementsCard'
 import { Avatar, Chip, PageHeader, ProgressBar } from '../components/common'
 import { EngagementCard } from '../components/EngagementCard'
 import { Icon } from '../components/Icon'
@@ -33,6 +34,7 @@ export function HrDashboard() {
         <PayrollCard />
         <EngagementCard scope="company" />
         <PendingLeaveCard />
+        <AnnouncementsCard />
       </div>
     </>
   )

@@ -88,4 +88,13 @@ public class PerformanceController {
                 .status(HttpStatus.OK)
                 .body(new ApiResponse<>(Boolean.FALSE, performance.getEmployeeScorecard(employeeId, authentication), SuccessMessages.DATA_FETCHED_SUCCESSFULLY));
     }
+
+    // Who may see it is checked in the service: yourself, your team, or HR/ADMIN
+    @GetMapping("/trend/{employeeId}")
+    public ResponseEntity<?> getRatingTrend(@PathVariable Long employeeId,
+                                            Authentication authentication) {
+        return ResponseEntity
+                .status(HttpStatus.OK)
+                .body(new ApiResponse<>(Boolean.FALSE, performance.getRatingTrend(employeeId, authentication), SuccessMessages.DATA_FETCHED_SUCCESSFULLY));
+    }
 }

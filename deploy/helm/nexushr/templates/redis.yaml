@@ -1,0 +1,54 @@
+# Logged-out tokens, rate limit counters and the cache
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  labels:
+    {{- include "nexushr.labels" "redis" | nindent 4 }}
+spec:
+  clusterIP: None
+  selector: { app.kubernetes.io/name: redis }
+  ports: [ { name: redis, port: 6379 } ]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis
+  labels:
+    {{- include "nexushr.labels" "redis" | nindent 4 }}
+spec:
+  serviceName: redis
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: redis }
+  template:
+    metadata:
+      labels:
+        {{- include "nexushr.labels" "redis" | nindent 8 }}
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 999, runAsGroup: 1000, fsGroup: 1000 }
+      containers:
+        - name: redis
+          image: {{ .Values.redis.image }}
+          command: [ "sh", "-c", "exec redis-server --requirepass \"$REDISCLI_AUTH\"" ]
+          ports: [ { name: redis, containerPort: 6379 } ]
+          env:
+            # Also read by redis-cli, so the probe logs in with it
+            {{- include "nexushr.secretEnv" (list . "REDISCLI_AUTH" "REDIS_PASSWORD") | nindent 12 }}
+          readinessProbe:
+            exec: { command: [ "sh", "-c", "redis-cli ping | grep -q PONG" ] }
+            timeoutSeconds: 5
+          livenessProbe:
+            tcpSocket: { port: redis }
+            periodSeconds: 20
+          volumeMounts: [ { name: data, mountPath: /data } ]
+          resources: {{ toYaml .Values.redis.resources | nindent 12 }}
+          securityContext:
+            {{- include "nexushr.containerSecurity" . | nindent 12 }}
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec:
+        accessModes: [ ReadWriteOnce ]
+        resources: { requests: { storage: {{ .Values.redis.size }} } }

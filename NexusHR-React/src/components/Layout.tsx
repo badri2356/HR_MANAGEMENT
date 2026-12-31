@@ -20,6 +20,7 @@ const NAV: { to: string; label: string; icon: IconName; roles?: readonly Role[] 
   { to: '/payroll', label: 'Payroll', icon: 'payroll', roles: PAGE_ROLES.payroll },
   { to: '/performance', label: 'Performance', icon: 'performance' },
   { to: '/insights', label: 'AI insights', icon: 'ai', roles: PAGE_ROLES.insights },
+  { to: '/audit-log', label: 'Audit log', icon: 'audit', roles: PAGE_ROLES.auditLog },
 ]
 
 export function Layout() {

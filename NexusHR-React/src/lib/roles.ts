@@ -9,6 +9,7 @@ export const PAGE_ROLES = {
   employees: ['ADMIN', 'HR', 'MANAGER'],
   payroll: ['ADMIN', 'HR'],
   insights: ['ADMIN', 'HR'],
+  auditLog: ['ADMIN'],
 } as const satisfies Record<string, readonly Role[]>
 
 // The user's roles without the "ROLE_" prefix.

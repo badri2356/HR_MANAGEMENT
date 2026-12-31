@@ -30,7 +30,8 @@ Vite forwards every `/api/...` call and the `/ws` WebSocket to `http://localhost
 | `src/components/RoleRoute.tsx` | Wraps a page that only some roles can open. Wrong role → sent to `/dashboard`, still logged in |
 | `src/components/ShowFor.tsx` | Shows its children (e.g. a button) only for the given roles, otherwise nothing |
 | `src/components/` | Sidebar layout, icons, small shared pieces |
-| `src/pages/` | Login, Dashboard (`DashboardPage` picks the HR, Manager or Employee version by role), My profile, Employees, Attendance & leave, Payroll, Performance, AI insights, Notifications |
+| `src/pages/` | Login, Dashboard (`DashboardPage` picks the HR, Manager or Employee version by role), My profile, Employees, Attendance & leave, Payroll, Performance, AI insights, Notifications, Audit log |
+| `src/lib/csv.ts` | Makes the CSV exports in the browser (Employees, Payroll, Audit log). The Excel and PDF files come from the backend (`FileExportButtons`) |
 
 ## Backend endpoints used so far
 
@@ -45,7 +46,8 @@ Vite forwards every `/api/...` call and the `/ws` WebSocket to `http://localhost
 | `POST /api/auth/logout` `{ refreshToken }` + `Authorization` header | Everyone | Log out (refresh token deleted, access token blocked in Redis) |
 | **Employees** | | |
 | `GET /api/employees/me` | Everyone | My profile, greeting |
-| `GET /api/employees?page=&size=` | Admin, HR, Manager | Employees page and dropdowns (a manager gets only their team) |
+| `GET /api/employees?page=&size=` | Admin, HR, Manager | Employees page, dropdowns and CSV export, "My team" on the manager dashboard (a manager gets only their team) |
+| `GET /api/employees/export?format=` | Admin, HR | Excel or PDF file (`XLSX`, `PDF`) |
 | `POST /api/employees` | Admin, HR | Add employee (also creates the login) |
 | `PATCH /api/employees/{id}/approve` | Admin, HR | Approve onboarding |
 | `GET /api/departments` | Admin, HR | Department dropdown in the Add employee form |
@@ -53,6 +55,8 @@ Vite forwards every `/api/...` call and the `/ws` WebSocket to `http://localhost
 | `POST /api/attendance/check-in`, `POST /api/attendance/check-out` | Everyone | Check in and out |
 | `GET /api/attendance/me?month=` | Everyone | My attendance for a month |
 | `GET /api/attendance/summary/today` | Admin, HR, Manager | Today's numbers on the dashboard (a manager gets only their team) |
+| `GET /api/attendance?date=` | Manager | "My team" on the dashboard: who checked in today |
+| `GET /api/attendance/export?month=&format=` | Admin, HR | Everyone's attendance of a month as Excel or PDF |
 | `GET /api/leaves/me`, `GET /api/leaves/balance/me` | Everyone | My requests and leave balance |
 | `POST /api/leaves` | Everyone | Apply for leave |
 | `PATCH /api/leaves/{id}/cancel` | Everyone | Cancel my own leave |
@@ -61,7 +65,8 @@ Vite forwards every `/api/...` call and the `/ws` WebSocket to `http://localhost
 | **Payroll** | | |
 | `GET /api/payroll/payslips/me` | Everyone | My payslips |
 | `GET /api/payroll/payslips/{id}/pdf` | Everyone (your own, paid months); Admin, HR (anyone's) | Download a payslip as PDF |
-| `GET /api/payroll/runs`, `GET /api/payroll/runs/{id}` | Admin, HR | List of runs, payslips of one run |
+| `GET /api/payroll/runs`, `GET /api/payroll/runs/{id}` | Admin, HR | List of runs, payslips of one run (also as CSV) |
+| `GET /api/payroll/runs/{id}/export?format=` | Admin, HR | One run as Excel or PDF |
 | `POST /api/payroll/runs?month=` | Admin, HR | Create a draft |
 | `DELETE /api/payroll/runs/{id}` | Admin, HR | Delete a draft |
 | `PATCH /api/payroll/runs/{id}/process`, `PATCH /api/payroll/runs/{id}/pay` | Admin | Draft → processed → paid |
@@ -75,9 +80,15 @@ Vite forwards every `/api/...` call and the `/ws` WebSocket to `http://localhost
 | `GET /api/engagement/me?month=`, `POST /api/engagement/responses` | Everyone | Monthly pulse check |
 | `GET /api/engagement/results?month=` | Admin, HR, Manager | Engagement scores |
 | `GET /api/notifications/me`, `PATCH /api/notifications/read-all` | Everyone | Bell and Notifications page (one shared list). Opening one of them marks all as read |
+| `GET /api/announcements` | Everyone | Announcements card on the dashboard |
+| `POST /api/announcements`, `DELETE /api/announcements/{id}` | Admin, HR | Write and delete company news |
 | WebSocket `/ws`, channel `/user/queue/notifications` | Everyone | New notifications arrive live |
+| **Audit log** | | |
+| `GET /api/audit-logs?action=&user=&from=&to=&page=&size=` | Admin | Audit log page and its CSV export |
 | **Dashboard and AI insights** | | |
 | `GET /api/dashboard/admin` | Admin, HR | Headcount and attrition watch |
+| `GET /api/dashboard/manager` | Manager | Team overview and team rating trend |
+| `GET /api/performances/trend/{id}` | Yourself, your manager, Admin, HR | Rating trend on the Performance page |
 | `GET /api/insights/attrition`, `GET /api/insights/skill-gaps` | Admin, HR | Risk scores and missing skills |
 | `GET /api/insights/attrition/{employeeId}/prediction` | Admin, HR | AI explanation for one person |
 
@@ -91,6 +102,8 @@ Set `VITE_API_URL` in a `.env` file (see `.env.example`) to your deployed gatewa
 The live notifications always connect to `/ws` on the same host as the website, so the web server must forward `/ws` to the gateway.
 
 ## Run everything with Docker
+
+This is the setup for your own computer. For a real server or Kubernetes, see `deploy/README.md`.
 
 In the project root (the folder with `docker-compose.yml`), in PowerShell:
 

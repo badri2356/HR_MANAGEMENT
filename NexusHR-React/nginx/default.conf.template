@@ -51,6 +51,26 @@ server {
         proxy_read_timeout 1h;       # do not close a quiet connection
     }
 
+    # Swagger UI (API documentation): /swagger-ui.html
+    # The services decide if it is on (SWAGGER_ENABLED). When it is off, they answer 404.
+    # Only these documentation paths are forwarded, nothing else of the services.
+    set $auth_service http://auth-service:8081;
+    set $employee_service http://employee-service:8082;
+
+    # employee-service has the page, and with docker-compose.prod.yml it lists the APIs of both services
+    location ~ ^/(swagger-ui\.html$|swagger-ui/|v3/api-docs) {
+        include /etc/nginx/swagger.conf;
+        proxy_pass $employee_service;
+    }
+    location = /api-docs/employee {
+        include /etc/nginx/swagger.conf;
+        proxy_pass $employee_service/v3/api-docs;
+    }
+    location = /api-docs/auth {
+        include /etc/nginx/swagger.conf;
+        proxy_pass $auth_service/v3/api-docs;
+    }
+
     location = /healthz {
         access_log off;
         default_type text/plain;

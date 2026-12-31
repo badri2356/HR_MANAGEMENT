@@ -188,6 +188,13 @@
             <version>2.2.4</version>
         </dependency>
 
+        <!-- Apache POI: free library (Apache license) to create Excel files, used for exports -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.5.1</version>
+        </dependency>
+
     </dependencies>
 
     <dependencyManagement>

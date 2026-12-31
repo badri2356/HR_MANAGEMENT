@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getEmployees } from '../api/employeeApi'
-import { createGoal, createReview, getEmployeeGoals, getEmployeeReviews, getScoreCard, updateGoal } from '../api/performanceApi'
+import { createGoal, createReview, getEmployeeGoals, getEmployeeReviews, getRatingTrend, getScoreCard, updateGoal } from '../api/performanceApi'
 import { Chip, NoProfilePanel, PageHeader, ProgressBar } from '../components/common'
 import { DateField } from '../components/DateField'
 import { QueryCard } from '../components/QueryCard'
 import { ListSkeleton, PerformanceSkeleton } from '../components/Skeleton'
+import { RatingTrendCard } from '../components/RatingTrendCard'
 import { SelectField } from '../components/SelectField'
 import { useAuth } from '../context/AuthContext'
 import { errorMessage, isNotFound } from '../lib/api'
@@ -86,6 +87,7 @@ function PersonPerformance({ person, isMe }: { person: Employee; isMe: boolean }
         <GoalsCard person={person} isMe={isMe} />
         <div className="flex min-w-0 flex-[1_1_340px] flex-col gap-5">
           <ScoreCardCard personId={person.id} />
+          <PersonTrendCard personId={person.id} />
           <NewGoalCard person={person} isMe={isMe} />
         </div>
       </div>
@@ -123,6 +125,12 @@ function ScoreCardCard({ personId }: { personId: number }) {
       )}
     </QueryCard>
   )
+}
+
+// Starts with 'performance', so it reloads after a new review
+function PersonTrendCard({ personId }: { personId: number }) {
+  const query = useQuery({ queryKey: ['performance', 'trend', personId], queryFn: () => getRatingTrend(personId) })
+  return <RatingTrendCard title="Rating trend" query={query} />
 }
 
 function Stat({ label, value }: { label: string; value: string }) {

@@ -37,7 +37,10 @@ function LeaveRow({ leave }: { leave: LeaveRequest }) {
   const mutation = useMutation({
     mutationFn: (decision: LeaveDecision) => decideLeave(leave.id, decision),
     // After success AND failure: if someone else already decided it, the row should disappear too
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['leaves'] }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] }) // "On leave today" can change too
+      return queryClient.invalidateQueries({ queryKey: ['leaves'] })
+    },
   })
 
   return (

@@ -44,6 +44,11 @@ public class NotificationListener {
             //Push it instantly to an open browser
             messagingTemplate.convertAndSendToUser(email, "/queue/notifications", saved);
 
+            // Announcements and reminders are only shown in the bell
+            if (!event.notificationType().isSentByEmail()) {
+                return;
+            }
+
             //New email in the background
             emailService.send(email, event.notificationType().getTitle(), event.message());
 
